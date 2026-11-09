@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Chartae — setup</title>
+<link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
+<style>
+  body {
+    margin: 0; height: 100vh; display: flex; align-items: center; justify-content: center;
+    font-family: -apple-system, Segoe UI, sans-serif; background: #1e1e2a; color: #e6e6f0;
+  }
+  .box { width: 480px; padding: 28px; background: #262633; border: 1px solid #3a3a4a; border-radius: 10px; }
+  h1 { font-size: 18px; margin: 0 0 8px; }
+  p { font-size: 13px; opacity: 0.75; line-height: 1.5; }
+  input {
+    width: 100%; padding: 9px 10px; margin: 14px 0; border-radius: 6px;
+    border: 1px solid #3a3a4a; background: #1e1e2a; color: #e6e6f0; font-size: 13px;
+  }
+  button {
+    background: #4a4a5e; color: #e6e6f0; border: none; padding: 9px 16px;
+    border-radius: 6px; cursor: pointer; font-size: 13px;
+  }
+  button:hover { background: #5a5a6e; }
+  #err { color: #f38ba8; font-size: 12px; min-height: 16px; }
+</style>
+</head>
+<body>
+<div class="box">
+  <h1>Welcome to Chartae</h1>
+  <p>Choose a folder where Chartae will keep its library — a copy of each PDF you open, kept by content so moving or renaming the original never breaks anything. You can change this later in settings.</p>
+  <input id="dataDir" type="text" placeholder="~/chartae" />
+  <div id="err"></div>
+  <button id="saveBtn">Save and continue</button>
+</div>
+<script>
+fetch("/api/config").then(r => r.json()).then(cfg => {
+  document.getElementById("dataDir").value = cfg.default || "~/chartae";
+});
+
+document.getElementById("saveBtn").addEventListener("click", async () => {
+  const data_dir = document.getElementById("dataDir").value.trim();
+  const err = document.getElementById("err");
+  err.textContent = "";
+  const res = await fetch("/api/config", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ data_dir })
+  });
+  const data = await res.json();
+  if (data.ok) {
+    window.location.reload();
+  } else {
+    err.textContent = data.error || "Could not save that folder.";
+  }
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <title>Chartae</title>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2c2c3c"/>
+      <stop offset="1" stop-color="#1a1a25"/>
+    </linearGradient>
+    <linearGradient id="sheet" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f4f5fa"/>
+      <stop offset="1" stop-color="#dfe1ec"/>
+    </linearGradient>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#000" flood-opacity="0.35"/>
+    </filter>
+  </defs>
+
+  <!-- tile -->
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+
+  <!-- back sheet (the rest of the library) -->
+  <rect x="150" y="98" width="236" height="306" rx="22" fill="#cba6f7"
+        transform="rotate(-10 268 251)" opacity="0.92" filter="url(#shadow)"/>
+
+  <!-- front sheet with folded corner -->
+  <g filter="url(#shadow)">
+    <path d="M168 118 H322 L388 184 V402 a22 22 0 0 1 -22 22 H168 a22 22 0 0 1 -22 -22 V140 a22 22 0 0 1 22 -22 Z"
+          fill="url(#sheet)"/>
+  </g>
+  <path d="M322 118 V162 a22 22 0 0 0 22 22 H388 Z" fill="#b9bccf"/>
+
+  <!-- highlights -->
+  <rect x="172" y="226" width="186" height="38" rx="9" fill="#7dd3fc"/>
+  <rect x="172" y="314" width="140" height="38" rx="9" fill="#cba6f7"/>
+
+  <!-- text lines -->
+  <g fill="#3a3a4e">
+    <rect x="182" y="164" width="112" height="14" rx="7" opacity="0.55"/>
+    <rect x="182" y="238" width="166" height="14" rx="7"/>
+    <rect x="182" y="282" width="150" height="14" rx="7" opacity="0.55"/>
+    <rect x="182" y="326" width="120" height="14" rx="7"/>
+    <rect x="182" y="370" width="94" height="14" rx="7" opacity="0.55"/>
+  </g>
+</svg>
