@@ -448,6 +448,7 @@
   .meta-row input:focus { outline: none; border-color: var(--accent); }
   .meta-grid { display: grid; grid-template-columns: 1fr 2fr; gap: 10px; }
   .meta-actions { display: flex; align-items: center; gap: 10px; margin-top: 20px; }
+  .meta-row input.ai-filled, .meta-row select.ai-filled { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); transition: box-shadow 0.4s, border-color 0.4s; }
   #metaSaveStatus { font-size: calc(12px * var(--ui-scale)); opacity: 0.55; }
 
   .citation-block { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border); }
@@ -1431,7 +1432,8 @@ addEventListener("pagehide", function () { flushSettings(true); });
 
         <div class="meta-actions">
           <span id="metaSaveStatus"></span>
-          <button id="candidatesRefreshBtn" style="margin-left:auto;">Search metadata</button>
+          <button id="metaAiBtn" style="margin-left:auto;" title="Claude reads the PDF's first pages and fills in or corrects the fields">Fill with AI</button>
+          <button id="candidatesRefreshBtn">Search metadata</button>
         </div>
 
         <div class="citation-block">
@@ -2691,6 +2693,76 @@ document.getElementById("candidatesRefreshBtn").addEventListener("click", async 
   btn.textContent = "Search metadata";
   btn.disabled = false;
   if (data.ok) renderCandidates(data.candidates);
+});
+
+// "Fill with AI": Claude reads the PDF and returns the record; its non-empty
+// fields replace the form's, the changed ones are outlined, and it is saved.
+const META_FIELD_INPUTS = {
+  title: "metaTitle", authors: "metaAuthors", year: "metaYear", type: "metaType", journal: "metaJournal",
+  editors: "metaEditors", publisher: "metaPublisher", volume: "metaVolume", issue: "metaIssue",
+  first_page: "metaFirstPage", last_page: "metaLastPage", edition: "metaEdition", isbn: "metaIsbn",
+  doi: "metaDoi", url: "metaUrl", report_number: "metaReportNumber",
+};
+document.getElementById("metaAiBtn").addEventListener("click", async () => {
+  const btn = document.getElementById("metaAiBtn");
+  const hash = currentHash;
+  if (!hash) return;
+  await saveMetadataNow();
+  btn.disabled = true;
+  btn.textContent = "Reading PDF…";
+  setMetaSaveStatus("");
+  const current = collectMetadataPayload();
+  const asList = v => (Array.isArray(v) ? v : String(v || "").split(",")).map(x => x.trim()).filter(Boolean);
+  current.authors = asList(current.authors);
+  current.editors = asList(current.editors);
+  let data;
+  try {
+    const res = await fetch("/api/metadata/ai", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ hash, current }),
+    });
+    data = await res.json();
+  } catch (e) {
+    data = { ok: false, error: "Could not reach chartae." };
+  }
+  btn.disabled = false;
+  btn.textContent = "Fill with AI";
+  if (!data.ok) {
+    const msg = data.kind === "auth" ? "Claude isn't logged in: run `claude` in a terminal once to log in." : (data.error || "Claude could not fill the metadata.");
+    if (hash === currentHash) setMetaSaveStatus(msg);
+    return;
+  }
+  const merged = { ...current };
+  const changed = [];
+  for (const [field, value] of Object.entries(data.metadata)) {
+    if (!(field in META_FIELD_INPUTS)) continue;
+    const isList = Array.isArray(value);
+    if (isList ? !value.length : !value) continue;
+    const same = isList ? value.join("|") === (current[field] || []).join("|") : String(value) === String(current[field] || "");
+    if (same) continue;
+    merged[field] = value;
+    changed.push(field);
+  }
+  if (!changed.length) {
+    if (hash === currentHash) setMetaSaveStatus("AI found nothing to change");
+    return;
+  }
+  if (hash !== currentHash) {
+    // You moved to another document while Claude was reading: save to the one it was for.
+    await fetch("/api/metadata", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...merged, hash }) });
+    await refreshLibrary();
+    return;
+  }
+  fillMetaFields(merged);
+  changed.forEach(field => {
+    const el = document.getElementById(META_FIELD_INPUTS[field]);
+    el.classList.add("ai-filled");
+    setTimeout(() => el.classList.remove("ai-filled"), 6000);
+  });
+  if (changed.some(f => !["title", "authors", "year"].includes(f))) document.getElementById("moreDetails").open = true;
+  metadataDirty = true;
+  await saveMetadataNow();
+  setMetaSaveStatus(`AI filled ${changed.length} field${changed.length === 1 ? "" : "s"}, check them`);
 });
 
 async function loadMetadata() {

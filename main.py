@@ -2918,6 +2918,121 @@ async def api_set_metadata(payload: dict):
     return {"ok": True, "metadata": meta, "filename": entry["filename"], "hash": file_hash}
 
 
+# ---------- fill metadata with AI ----------
+# Claude reads the PDF's opening pages (plus the last one and the printed page
+# numbers) and returns the bibliographic record as JSON. It is told what the
+# fields hold now, so it keeps what is right and fills or fixes the rest.
+AI_METADATA_FIELDS = ("type", "title", "authors", "year", "journal", "editors", "publisher",
+                      "volume", "issue", "first_page", "last_page", "edition", "isbn",
+                      "doi", "url", "report_number")
+AI_METADATA_TEXT_LIMIT = 24_000  # characters of PDF text sent
+AI_METADATA_SYSTEM_PROMPT = (
+    "You extract bibliographic metadata from the text of an academic PDF for an APA "
+    "reference manager. Reply with one JSON object and nothing else."
+)
+
+
+def _pdf_text_for_metadata(pdf_path: Path) -> str:
+    doc = fitz.open(pdf_path)
+    try:
+        n = len(doc)
+        info = {k: v for k, v in (doc.metadata or {}).items() if v and k in ("title", "author", "subject", "keywords")}
+        labels = [doc[i].get_label() for i in (0, n - 1)] if n else []
+        head = [f"PDF pages: {n}"]
+        if any(labels):
+            head.append(f"Printed page label of the first / last PDF page: {labels[0] or '?'} / {labels[1] or '?'}")
+        if info:
+            head.append("PDF document properties: " + json.dumps(info, ensure_ascii=False))
+        parts = ["\n".join(head)]
+        pages = list(range(min(4, n)))
+        if n > 4:
+            pages.append(n - 1)
+        for i in pages:
+            parts.append(f"--- PDF page {i + 1} ---\n{doc[i].get_text().strip()}")
+        return "\n\n".join(parts)[:AI_METADATA_TEXT_LIMIT]
+    finally:
+        doc.close()
+
+
+def _parse_ai_metadata(text: str) -> dict:
+    m = re.search(r"\{.*\}", text or "", re.S)
+    if not m:
+        raise ValueError("Claude did not return metadata.")
+    raw = json.loads(m.group(0))
+    out = {}
+    for field in AI_METADATA_FIELDS:
+        value = raw.get(field)
+        if field in ("authors", "editors"):
+            if isinstance(value, str):
+                value = [a.strip() for a in value.split(";") if a.strip()]
+            out[field] = [str(a).strip() for a in (value or []) if str(a).strip()]
+        else:
+            out[field] = "" if value is None else str(value).strip()
+    if out["type"] and out["type"] not in KNOWN_TYPES:
+        out["type"] = normalize_type(out["type"]) or "article"
+    return out
+
+
+@app.post("/api/metadata/ai")
+async def api_metadata_ai(payload: dict):
+    """Ask Claude to read the PDF and fill in its metadata. Returns the
+    fields it found; the page decides what to apply and saves it."""
+    payload = payload or {}
+    data_dir = get_data_dir()
+    file_hash = (payload.get("hash") or "").strip() or CURRENT_HASH
+    if data_dir is None or file_hash is None:
+        return JSONResponse({"ok": False, "error": "no document open"}, status_code=400)
+    entry = load_manifest(data_dir).get(file_hash)
+    if entry is None:
+        return JSONResponse({"ok": False, "error": "unknown document"}, status_code=404)
+    cli = find_claude_cli()
+    if cli is None:
+        return JSONResponse({"ok": False, "kind": "not_installed",
+                             "error": f"Claude CLI not found. Install it with: {CLAUDE_INSTALL_CMD}"}, status_code=400)
+    try:
+        text = _pdf_text_for_metadata(library_path_for(data_dir, entry))
+    except Exception as e:
+        return JSONResponse({"ok": False, "error": f"Could not read this PDF: {e}"}, status_code=400)
+    if len(re.sub(r"\s", "", text)) < 200:
+        return JSONResponse({"ok": False, "error": "This PDF has almost no text to read (a scan without OCR?)."}, status_code=400)
+
+    current = payload.get("current") or {}
+    current = {f: current.get(f, "") for f in AI_METADATA_FIELDS}
+    prompt = (
+        "Fill in the bibliographic metadata of the document below.\n\n"
+        "Return a JSON object with exactly these keys: " + ", ".join(AI_METADATA_FIELDS) + ".\n"
+        "- type: one of article, book, chapter, report.\n"
+        "- authors / editors: arrays of full names as printed, \"Given Family\" order "
+        "(e.g. \"Maria João da Silva\"); editors only for an edited book or a chapter in one.\n"
+        "- journal: the journal name for an article; the book title for a chapter; empty for a book or report.\n"
+        "- first_page / last_page: the printed page range of an article or chapter (use the page labels "
+        "or the running headers); empty for a whole book.\n"
+        "- year: four digits. doi: bare, without https://doi.org/. isbn: digits and hyphens only.\n"
+        "- Use only what the text supports. Leave a field \"\" (or [] for lists) when it is not there; "
+        "never guess a DOI, ISBN, volume or pages.\n"
+        "- The current values are below. Keep the ones that are right, fix the wrong ones, fill the empty ones.\n\n"
+        "<current_metadata>\n" + json.dumps(current, ensure_ascii=False, indent=1) + "\n</current_metadata>\n\n"
+        "<document>\n" + text + "\n</document>"
+    )
+    cmd = [cli, "-p", "--output-format", "stream-json", "--verbose",
+           "--tools", "", "--strict-mcp-config", "--setting-sources", "",
+           "--system-prompt", AI_METADATA_SYSTEM_PROMPT]
+    cwd = chat_path_for(data_dir, "x").parent
+    cwd.mkdir(parents=True, exist_ok=True)
+    end = None
+    async for what, value in _run_claude(cmd, prompt, cwd):
+        if what == "end":
+            end = value
+    if end["error"] is not None:
+        kind = "auth" if _AUTH_ERROR_RE.search(end["error"]) else "error"
+        return JSONResponse({"ok": False, "kind": kind, "error": end["error"]}, status_code=502)
+    try:
+        meta = _parse_ai_metadata(end["text"])
+    except (ValueError, AttributeError) as e:
+        return JSONResponse({"ok": False, "error": f"Could not understand Claude's reply: {e}"}, status_code=502)
+    return {"ok": True, "metadata": meta, "hash": file_hash}
+
+
 @app.get("/api/claude/status")
 def api_claude_status():
     path = find_claude_cli()
