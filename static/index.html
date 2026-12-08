@@ -189,6 +189,10 @@
   .lib-folder-row.dragging { opacity: 0.4; }
   .lib-folder-chevron { display: inline-block; width: 12px; flex-shrink: 0; transition: transform 0.1s; }
   .lib-folder-chevron.open { transform: rotate(90deg); }
+  .lib-folder-row .libbrowse-folder-icon { margin-right: 3px; }
+  .doc-icon { flex: none; color: var(--muted); }
+  .lib-item .doc-icon { align-self: flex-start; margin-top: 1px; }
+  .libbrowse-row .doc-icon { width: 15px; height: 15px; }
   .lib-folder-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .lib-folder-actions { display: flex; gap: 2px; opacity: 0; flex-shrink: 0; }
   .lib-folder-row:hover .lib-folder-actions { opacity: 1; }
@@ -207,7 +211,7 @@
 
   .content-col { max-width: 720px; margin: 0 auto; }
   .content-col.pdf-mode { max-width: none; }
-  .home-library-panel { max-width: 900px; }
+  .home-library-panel { max-width: 1200px; }
   .graph-panel { max-width: none; position: relative; }
   #graphCanvas { display: block; width: 100%; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; cursor: grab; }
   #graphStatus { position: absolute; top: 12px; left: 14px; font-size: calc(12px * var(--ui-scale)); color: var(--muted); }
@@ -257,54 +261,74 @@
   .graph-zoom .zoom-btn { display: inline-flex; align-items: center; justify-content: center; }
   #graphZoomLevel { font-size: calc(11px * var(--ui-scale)); color: var(--muted); min-width: 38px; text-align: right; font-variant-numeric: tabular-nums; }
 
-  .libbrowse-folder-row {
-    display: flex; align-items: center; gap: 8px; padding: 7px 12px 7px 10px; cursor: pointer;
-    font-size: calc(13px * var(--ui-scale)); user-select: none; transition: background 0.1s;
+  /* Home Library tab: folder tree on the left, the chosen folder's PDFs on the right. */
+  .libhome-layout { display: flex; align-items: flex-start; gap: 22px; }
+  .libhome-nav {
+    position: sticky; top: 0; flex: none; width: 240px; max-height: calc(100vh - 110px); overflow-y: auto;
+    padding: 6px; border: 1px solid var(--border); border-radius: 8px;
+    background: color-mix(in srgb, var(--panel) 45%, transparent); font-size: calc(13px * var(--ui-scale));
   }
-  /* Sibling folders read as one outlined table: each block is a row, sharing
-     dividers with its neighbours; the group's ends get the rounded corners. */
-  .libbrowse-folder-block { border: 1px solid var(--border); overflow: hidden; background: color-mix(in srgb, var(--panel) 45%, transparent); }
-  .libbrowse-folder-block + .libbrowse-folder-block { border-top: none; }
-  .libbrowse-folder-block:not(.libbrowse-folder-block + *) { border-top-left-radius: 8px; border-top-right-radius: 8px; }
-  .libbrowse-folder-block:not(:has(+ .libbrowse-folder-block)) { border-bottom-left-radius: 8px; border-bottom-right-radius: 8px; margin-bottom: 10px; }
-  .libbrowse-folder-row:hover { background: var(--hover); }
-  .libbrowse-folder-row.drag-over { background: var(--drag); outline: 1px dashed var(--accent); outline-offset: -2px; }
-  .libbrowse-folder-row.dragging { opacity: 0.4; }
-  .libbrowse-chevron { display: block; flex: none; color: var(--faint); transition: transform 0.1s, color 0.1s; }
-  .libbrowse-chevron.open { transform: rotate(90deg); }
-  .libbrowse-folder-row:hover .libbrowse-chevron { color: var(--text); }
-  .libbrowse-folder-icon { flex: none; color: var(--secondary); }
-  .libbrowse-folder-name {
-    flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-    font-weight: 500; font-size: calc(14px * var(--ui-scale));
+  .libhome-content { flex: 1; min-width: 0; }
+  .libnav-head {
+    display: flex; align-items: center; justify-content: space-between; padding: 4px 6px 6px;
+    font-size: calc(11px * var(--ui-scale)); text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted);
   }
-  /* A folder's contents: an indented section under the folder's own row. */
-  .libbrowse-folder-children { border-top: 1px solid var(--border); background: var(--bg); }
-  /* Subfolders are plain rows of the same table, indented by depth (--depth is
-     set on each contents section) rather than boxed inside their parent. */
-  .libbrowse-folder-children .libbrowse-folder-row { padding-left: calc(10px + var(--depth, 0) * 22px); }
-  .libbrowse-folder-children > .libbrowse-folder-block { border: 0; border-top: 1px solid var(--border); border-radius: 0; margin: 0; }
-  .libbrowse-folder-children > .libbrowse-folder-block:first-child { border-top: 0; }
-  .libbrowse-folder-children > .libbrowse-folder-block:has(+ :not(.libbrowse-folder-block)) { border-bottom: 1px solid var(--border); }
-  .libbrowse-folder-children > :not(.libbrowse-folder-block) {
-    margin-left: calc(12px + var(--depth, 0) * 22px); margin-right: 12px;
-  }
-  .libbrowse-folder-empty { font-size: calc(12px * var(--ui-scale)); color: var(--faint); padding: 4px 2px 8px; }
-  /* Counts line up in a right-hand column; the hover actions sit just before it. */
-  .libbrowse-folder-count {
-    order: 2; flex: none; min-width: 26px; padding: 1px 7px; border-radius: 10px; text-align: center;
-    font-size: calc(11px * var(--ui-scale)); font-variant-numeric: tabular-nums;
-    color: var(--muted); background: color-mix(in srgb, var(--text) 7%, transparent);
-  }
-  .libbrowse-folder-actions { order: 1; display: flex; gap: 2px; opacity: 0; flex-shrink: 0; transition: opacity 0.1s; }
-  .libbrowse-folder-row:hover .libbrowse-folder-actions, .libbrowse-folder-actions:focus-within { opacity: 1; }
-  .libbrowse-folder-actions button {
-    display: flex; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0;
+  .libnav-head button {
+    display: flex; align-items: center; justify-content: center; width: 22px; height: 22px; padding: 0;
     background: transparent; border: none; color: var(--muted); border-radius: 5px; cursor: pointer;
   }
-  .libbrowse-folder-actions button:hover { color: var(--text); background: var(--border); }
-  .libbrowse-folder-actions .folder-delete-btn:hover { color: var(--danger); background: var(--danger-bg); }
-  #libraryBrowserTree.drag-over { background: color-mix(in srgb, var(--accent) 6%, transparent); }
+  .libnav-head button:hover { color: var(--text); background: var(--border); }
+  .libnav-sep { height: 1px; background: var(--border); margin: 5px 4px; }
+  .libnav-row {
+    display: flex; align-items: center; gap: 6px; padding: 0 6px 0 calc(6px + var(--depth, 0) * 16px);
+    /* Fixed height: showing the hover buttons must not make the row (and everything below it) move. */
+    box-sizing: border-box; height: calc(28px * var(--ui-scale)); min-height: 26px;
+    border-radius: 6px; cursor: pointer; user-select: none;
+  }
+  .libnav-row:hover { background: var(--hover); }
+  .libnav-row.active { background: var(--accent-bg); color: var(--text); }
+  .libnav-row.active .libbrowse-folder-icon, .libnav-row.active .doc-icon { color: var(--accent); }
+  .libnav-row.drag-over { background: var(--drag); outline: 1px dashed var(--accent); outline-offset: -2px; }
+  .libnav-row.dragging { opacity: 0.4; }
+  .libnav-toggle { flex: none; display: flex; width: 14px; justify-content: center; color: var(--faint); }
+  .libnav-toggle:hover { color: var(--text); }
+  .libnav-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .libnav-row.active .libnav-name { font-weight: 600; }
+  .libnav-count { flex: none; font-size: calc(11px * var(--ui-scale)); color: var(--faint); font-variant-numeric: tabular-nums; }
+  .libnav-actions { display: none; gap: 1px; flex: none; }
+  .libnav-row:hover .libnav-actions, .libnav-actions:focus-within { display: flex; }
+  .libnav-row:hover .libnav-count { display: none; }
+  .libnav-actions button {
+    display: flex; align-items: center; justify-content: center; width: 20px; height: 20px; padding: 0;
+    background: transparent; border: none; color: var(--muted); border-radius: 4px; cursor: pointer;
+  }
+  .libnav-actions button svg { width: 12px; height: 12px; }
+  .libnav-actions button:hover { color: var(--text); background: var(--border); }
+  .libnav-actions .folder-delete-btn:hover { color: var(--danger); background: var(--danger-bg); }
+  .libbrowse-chevron { display: block; flex: none; transition: transform 0.1s; }
+  .libbrowse-chevron.open { transform: rotate(90deg); }
+  .libbrowse-folder-icon { flex: none; color: var(--secondary); }
+  /* Above the documents: where you are, plus the folder's subfolders. */
+  .libhome-header { margin: 2px 0 12px; }
+  .libhome-crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: calc(16px * var(--ui-scale)); font-weight: 600; }
+  .libhome-crumbs button { background: none; border: none; padding: 0; font: inherit; color: var(--muted); cursor: pointer; }
+  .libhome-crumbs button:hover { color: var(--text); text-decoration: underline; }
+  .libhome-crumbs .sep { color: var(--faint); font-weight: 400; }
+  .libhome-crumbs .n { font-size: calc(12px * var(--ui-scale)); font-weight: 400; color: var(--faint); margin-left: 6px; }
+  .libhome-filter-note { margin-top: 6px; font-size: calc(12px * var(--ui-scale)); color: var(--muted); }
+  .libhome-filter-note button { background: none; border: none; padding: 0; font: inherit; color: var(--accent); cursor: pointer; }
+  .libhome-filter-note button:hover { text-decoration: underline; }
+  .libhome-subfolders { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .libhome-subfolder {
+    display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border: 1px solid var(--border); border-radius: 6px;
+    background: color-mix(in srgb, var(--panel) 45%, transparent); color: var(--text); font: inherit; font-size: calc(12.5px * var(--ui-scale)); cursor: pointer;
+  }
+  .libhome-subfolder:hover { border-color: var(--accent); }
+  .libhome-subfolder.drag-over { background: var(--drag); border-color: var(--accent); }
+  .libhome-subfolder .n { color: var(--faint); font-size: calc(11px * var(--ui-scale)); }
+  .libhome-subfolder .libbrowse-folder-icon { width: 14px; height: 14px; }
+  .libhome-drop { min-height: 160px; border-radius: 8px; }
+  .libhome-drop.drag-over { background: color-mix(in srgb, var(--accent) 6%, transparent); outline: 1px dashed var(--accent); outline-offset: 2px; }
   .libbrowse-toolbar { display: flex; flex-direction: row; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 10px 12px; margin-bottom: 10px; }
   .libbrowse-toolbar .libbrowse-search { flex: 1; min-width: 220px; width: auto; margin-bottom: 0; }
   .libbrowse-sortrow { display: flex; align-items: center; gap: 10px; font-size: calc(12px * var(--ui-scale)); flex-shrink: 0; }
@@ -700,7 +724,7 @@
   #pageTip.show { opacity: 1; }
 
   /* Whole-folder drop zone: header row + everything inside it. */
-  .lib-folder-block.drag-over, .libbrowse-folder-block.drag-over {
+  .lib-folder-block.drag-over {
     background: var(--drag); outline: 1px dashed var(--accent); outline-offset: -2px; border-radius: 4px;
   }
 
@@ -1259,6 +1283,9 @@ addEventListener("pagehide", function () { flushSettings(true); });
       </div>
 
       <div id="homeLibraryPanel" class="content-col home-library-panel">
+       <div class="libhome-layout">
+        <nav id="libFolderNav" class="libhome-nav" aria-label="Folders"></nav>
+        <div class="libhome-content">
         <div class="libbrowse-toolbar">
           <div class="libbrowse-sortrow">
             <label>Sort by
@@ -1285,7 +1312,10 @@ addEventListener("pagehide", function () { flushSettings(true); });
           <button id="homeNewFileBtn" class="lib-new-folder-btn" title="Load a PDF file">+ File</button>
         </div>
         <div id="homeLibTagChips" class="notes-filter"></div>
+        <div id="libFolderHeader" class="libhome-header"></div>
         <div id="libraryBrowserTree"></div>
+        </div>
+       </div>
       </div>
     </div>
 
@@ -1946,6 +1976,11 @@ function renderSidebarTagPanel() {
 }
 document.getElementById("libTagClearBtn").addEventListener("click", () => { sidebarSelectedTags = null; renderLibraryList(); });
 
+// Icons shared by the sidebar tree and the home Library tab.
+const FOLDER_ICON = `<svg class="libbrowse-folder-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path fill="currentColor" fill-opacity="0.22" d="M3 6.5A1.5 1.5 0 0 1 4.5 5h4.6l2 2.2h8.4A1.5 1.5 0 0 1 21 8.7v9.8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z"/></svg>`;
+const FOLDER_OPEN_ICON = `<svg class="libbrowse-folder-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M3 18.5V6.5A1.5 1.5 0 0 1 4.5 5h4.6l2 2.2h7.4A1.5 1.5 0 0 1 20 8.7V10"/><path fill="currentColor" fill-opacity="0.22" d="M3 18.5l2.6-7.4A1.5 1.5 0 0 1 7 10h14l-2.8 8.9a1.5 1.5 0 0 1-1.4 1.1H4.5A1.5 1.5 0 0 1 3 18.5z"/></svg>`;
+const DOC_ICON = `<svg class="doc-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path fill="currentColor" fill-opacity="0.16" d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 15.5h6"/></svg>`;
+
 function renderTreeNode(node, depth, query, matchState) {
   const frag = document.createDocumentFragment();
 
@@ -1963,6 +1998,7 @@ function renderTreeNode(node, depth, query, matchState) {
     row.draggable = true;
     row.innerHTML = `
       <span class="lib-folder-chevron ${isOpen ? "open" : ""}">▸</span>
+      ${isOpen ? FOLDER_OPEN_ICON : FOLDER_ICON}
       <span class="lib-folder-name">${escapeHtml(child.name)}</span>
       <span class="lib-folder-actions">
         <button class="folder-add-btn" title="New subfolder">+</button>
@@ -2031,6 +2067,7 @@ function renderLibItem(item, depth) {
   const title = meta.title || item.filename;
   const sub = [(meta.authors || []).join(", "), meta.year].filter(Boolean).join(" · ");
   div.innerHTML = `
+    ${DOC_ICON}
     <div class="lib-item-info">
       <span class="fname">${escapeHtml(title)}</span>
       ${sub ? `<span class="fsub">${escapeHtml(sub)}</span>` : ""}
@@ -2161,6 +2198,9 @@ function remapExpandedFolders(oldPrefix, newPrefix) {
     set.clear();
     updated.forEach(p => set.add(p));
   });
+  // Keep viewing the same folder in the home Library tab after it moves.
+  if (libSelectedFolder === oldPrefix) setLibSelectedFolder(newPrefix);
+  else if (libSelectedFolder && libSelectedFolder.startsWith(oldPrefix + "/")) setLibSelectedFolder(newPrefix + libSelectedFolder.slice(oldPrefix.length));
 }
 
 // Clear the drop highlight whenever a drag ends or something is dropped.
@@ -2239,7 +2279,8 @@ async function confirmDeleteFolder(path, name) {
 }
 
 document.getElementById("newFolderBtn").addEventListener("click", () => promptNewFolder(""));
-document.getElementById("homeNewFolderBtn").addEventListener("click", () => promptNewFolder(""));
+// In the home Library tab, a new folder goes inside the folder being viewed.
+document.getElementById("homeNewFolderBtn").addEventListener("click", () => promptNewFolder(libSelectedFolder || ""));
 document.getElementById("librarySearchInput").addEventListener("input", () => renderLibraryList());
 
 // Dropping a PDF on blank sidebar space (not on a specific folder row)
@@ -2247,8 +2288,6 @@ document.getElementById("librarySearchInput").addEventListener("input", () => re
 // the same "drag-over" class it uses on folder rows; #libraryList.drag-over
 // gets its own (subtler) style below.
 wireFolderDropTarget(document.getElementById("libraryList"), "");
-// Same thing for the home Library tab's tree.
-wireFolderDropTarget(document.getElementById("libraryBrowserTree"), "");
 
 async function deleteDoc(hash, filename) {
   const confirmed = await showConfirmModal({
@@ -2476,7 +2515,8 @@ document.getElementById("homeNewFileBtn").addEventListener("click", () => {
   document.getElementById("fileInput").click();
 });
 document.getElementById("fileInput").addEventListener("change", async (e) => {
-  await uploadFile(e.target.files[0]);
+  // From the home Library tab, a new PDF lands in the folder being viewed.
+  await uploadFile(e.target.files[0], isHomeLibraryTabVisible() ? (libSelectedFolder || undefined) : undefined);
   e.target.value = "";
 });
 
@@ -6223,7 +6263,7 @@ function graphNodeAt(mx, my) {
   matchMedia("(prefers-color-scheme: light)").addEventListener("change", () => { if (G.active) startGraph(); });
 })();
 
-// Main-window folders the user has collapsed (open by default); saved between sessions.
+// Folders collapsed in the home Library tab's folder panel (open by default); saved between sessions.
 let libraryBrowserCollapsedFolders = new PersistedSet("chartae-folders-collapsed");
 let libraryCountsCache = {};
 // hash -> times cited worldwide (OpenAlex, via /api/graph/cited-by, which
@@ -6271,6 +6311,28 @@ try {
 
 function libFilterActive() { return !!libSearchQuery || libSelectedTags !== null; }
 
+// Folder shown in the home Library tab: null = all documents, "" = PDFs
+// not in any folder, otherwise a folder path. Remembered between sessions.
+let libSelectedFolder = lsGet("chartae-library-folder");
+function setLibSelectedFolder(path) {
+  libSelectedFolder = path;
+  if (path === null) lsRemove("chartae-library-folder"); else lsSet("chartae-library-folder", path);
+}
+
+// Whether a PDF belongs in the folder being viewed. A folder shows its own
+// PDFs; while searching or filtering by tag, its subfolders' PDFs as well.
+function libItemInSelectedFolder(item) {
+  const sel = libSelectedFolder, f = item.folder || "";
+  if (sel === null) return true;
+  if (sel === "") return f === "";
+  return f === sel || (libFilterActive() && f.startsWith(sel + "/"));
+}
+
+// The PDFs the main library window shows right now, in display order.
+function libShownItems() {
+  return libraryItemsCache.filter(it => libItemInSelectedFolder(it) && libItemVisible(it)).sort(compareLibItems);
+}
+
 function libItemTitle(item) { return (item.metadata && item.metadata.title) || item.filename || ""; }
 
 function libSearchText(item) {
@@ -6284,12 +6346,6 @@ function libItemVisible(item) {
   if (libSelectedTags !== null && !(item.doc_tags || []).some(t => libSelectedTags.has(t))) return false;
   if (libSearchQuery && !fuzzyMatch(libSearchQuery, libSearchText(item))) return false;
   return true;
-}
-
-function libNodeHasVisible(node) {
-  if (node.items.some(libItemVisible)) return true;
-  for (const child of node.children.values()) if (libNodeHasVisible(child)) return true;
-  return false;
 }
 
 // Sort value for a PDF; null/"" means "missing", which always sorts last.
@@ -6439,6 +6495,8 @@ async function renderLibraryBrowser() {
   const container = document.getElementById("libraryBrowserTree");
   if (!libraryItemsCache.length && !libraryFoldersCache.length) {
     document.getElementById("homeLibTagChips").innerHTML = "";
+    document.getElementById("libFolderNav").innerHTML = "";
+    document.getElementById("libFolderHeader").innerHTML = "";
     container.innerHTML = `<div class="libbrowse-empty">No PDFs in your library yet.</div>`;
     return;
   }
@@ -6453,112 +6511,209 @@ async function renderLibraryBrowser() {
   if (JSON.stringify(before) !== JSON.stringify(citedByCache) && isHomeLibraryTabVisible()) renderLibraryBrowserTree();
 }
 
-// The synchronous part: draws the tree from the caches with the current
-// search, tag filter, sort and view (search/sort/filter changes call this directly).
+// The synchronous part: draws the folder panel and the chosen folder's PDFs
+// from the caches with the current search, tag filter, sort and view
+// (search/sort/filter changes call this directly).
 function renderLibraryBrowserTree() {
   const container = document.getElementById("libraryBrowserTree");
   if (!libraryItemsCache.length && !libraryFoldersCache.length) return;
   renderLibTagChips();
-  container.innerHTML = "";
   const tree = buildLibraryTree(libraryFoldersCache, libraryItemsCache);
-  container.appendChild(renderLibraryBrowserNode(tree, 0));
-  if (libFilterActive() && !container.childNodes.length) {
-    container.innerHTML = `<div class="libbrowse-empty">No matching PDFs.</div>`;
+  const node = libSelectedFolder ? findLibraryNode(tree, libSelectedFolder) : tree;
+  if (!node) setLibSelectedFolder(null); // the folder was deleted or renamed elsewhere
+  renderLibFolderNav(tree);
+  renderLibFolderHeader(tree, libSelectedFolder ? node : tree);
+
+  container.innerHTML = "";
+  // The documents area is a drop zone for the folder being viewed.
+  const drop = document.createElement("div");
+  drop.className = "libhome-drop";
+  wireFolderDropTarget(drop, libSelectedFolder || "");
+  const items = libShownItems();
+  if (libraryView === "thumbs" && items.length) {
+    const grid = document.createElement("div");
+    grid.className = "libbrowse-thumb-grid";
+    items.forEach(item => grid.appendChild(renderLibraryThumb(item)));
+    drop.appendChild(grid);
+  } else {
+    items.forEach(item => drop.appendChild(renderLibraryCard(item, 0)));
   }
+  if (!items.length) {
+    const msg = libFilterActive() ? "No matching PDFs here."
+      : libSelectedFolder === "" ? "Every PDF is in a folder."
+      : libSelectedFolder ? "No PDFs in this folder. Drag some here or use + File." : "No PDFs yet.";
+    drop.innerHTML = `<div class="libbrowse-empty">${msg}</div>`;
+  }
+  container.appendChild(drop);
   askContextChanged();
 }
 
-const FOLDER_ICON = `<svg class="libbrowse-folder-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path fill="currentColor" fill-opacity="0.22" d="M3 6.5A1.5 1.5 0 0 1 4.5 5h4.6l2 2.2h8.4A1.5 1.5 0 0 1 21 8.7v9.8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z"/></svg>`;
-const FOLDER_OPEN_ICON = `<svg class="libbrowse-folder-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M3 18.5V6.5A1.5 1.5 0 0 1 4.5 5h4.6l2 2.2h7.4A1.5 1.5 0 0 1 20 8.7V10"/><path fill="currentColor" fill-opacity="0.22" d="M3 18.5l2.6-7.4A1.5 1.5 0 0 1 7 10h14l-2.8 8.9a1.5 1.5 0 0 1-1.4 1.1H4.5A1.5 1.5 0 0 1 3 18.5z"/></svg>`;
+function findLibraryNode(tree, path) {
+  let node = tree;
+  for (const part of path.split("/")) {
+    node = node.children.get(part);
+    if (!node) return null;
+  }
+  return node;
+}
+
+function sortedChildFolders(node) {
+  return Array.from(node.children.values()).sort((a, b) => a.name.localeCompare(b.name));
+}
+
+function clearLibSearch() {
+  document.getElementById("homeLibSearch").value = "";
+  libSearchQuery = "";
+}
+
+function selectLibFolder(path) {
+  setLibSelectedFolder(path);
+  // A search left over from another folder would make this one look empty.
+  clearLibSearch();
+  // Show the folder's own subfolders in the panel.
+  if (path) libraryBrowserCollapsedFolders.delete(path);
+  renderLibraryBrowserTree();
+  document.getElementById("main").scrollTop = 0;
+}
+
+// Left-hand folder panel of the home Library tab.
+function renderLibFolderNav(tree) {
+  const nav = document.getElementById("libFolderNav");
+  const scroll = nav.scrollTop;
+  nav.innerHTML = `<div class="libnav-head">Folders<button title="New folder" aria-label="New folder">${ADD_ICON}</button></div>`;
+  nav.querySelector(".libnav-head button").addEventListener("click", () => promptNewFolder(""));
+
+  const unfiled = tree.items.filter(libItemVisible).length;
+  const all = libraryItemsCache.filter(libItemVisible).length;
+  nav.appendChild(renderLibNavRow({ label: "All documents", path: null, count: all, icon: LIBRARY_ICON }));
+  nav.appendChild(renderLibNavRow({ label: "Unfiled", path: "", count: unfiled, icon: UNFILED_ICON, dropPath: "" }));
+  const folders = sortedChildFolders(tree);
+  if (folders.length) {
+    const sep = document.createElement("div");
+    sep.className = "libnav-sep";
+    nav.appendChild(sep);
+  }
+  const addFolders = (node, depth) => sortedChildFolders(node).forEach(child => {
+    const open = !libraryBrowserCollapsedFolders.has(child.path);
+    nav.appendChild(renderLibNavFolderRow(child, depth, open));
+    if (open) addFolders(child, depth + 1);
+  });
+  addFolders(tree, 0);
+  nav.scrollTop = scroll;
+}
+
+const LIBRARY_ICON = `<svg class="libbrowse-folder-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path fill="currentColor" fill-opacity="0.22" d="M5 4h4v16H5zM10 4h4v16h-4z"/><path d="M15.5 5.5l3.6-1 3 14.5-3.6 1z"/></svg>`;
+const UNFILED_ICON = DOC_ICON;
+
+function renderLibNavRow({ label, path, count, icon, dropPath }) {
+  const row = document.createElement("div");
+  row.className = "libnav-row" + (libSelectedFolder === path ? " active" : "");
+  row.innerHTML = `<span class="libnav-toggle"></span>${icon}<span class="libnav-name">${escapeHtml(label)}</span><span class="libnav-count">${count}</span>`;
+  row.addEventListener("click", () => selectLibFolder(path));
+  if (dropPath !== undefined) wireFolderDropTarget(row, dropPath);
+  return row;
+}
+
+function renderLibNavFolderRow(child, depth, open) {
+  const row = document.createElement("div");
+  row.className = "libnav-row" + (libSelectedFolder === child.path ? " active" : "");
+  row.style.setProperty("--depth", depth);
+  row.draggable = true;
+  row.title = child.path;
+  const hasChildren = child.children.size > 0;
+  row.innerHTML = `
+    <span class="libnav-toggle">${hasChildren ? CHEVRON_ICON(open) : ""}</span>
+    ${libSelectedFolder === child.path ? FOLDER_OPEN_ICON : FOLDER_ICON}
+    <span class="libnav-name">${escapeHtml(child.name)}</span>
+    <span class="libnav-count">${countLibraryBrowserItems(child)}</span>
+    <span class="libnav-actions">
+      <button class="folder-add-btn" title="New subfolder" aria-label="New subfolder">${ADD_ICON}</button>
+      <button class="folder-rename-btn" title="Rename folder" aria-label="Rename folder">${RENAME_ICON}</button>
+      <button class="folder-delete-btn" title="Delete folder" aria-label="Delete folder">${DELETE_ICON}</button>
+    </span>`;
+  row.querySelector(".libnav-actions").setAttribute("draggable", "false");
+  row.addEventListener("click", (e) => {
+    if (e.target.closest(".libnav-actions")) return;
+    if (hasChildren && e.target.closest(".libnav-toggle")) {
+      if (open) libraryBrowserCollapsedFolders.add(child.path);
+      else libraryBrowserCollapsedFolders.delete(child.path);
+      renderLibraryBrowserTree();
+      return;
+    }
+    selectLibFolder(child.path);
+  });
+  row.querySelector(".folder-add-btn").addEventListener("click", (e) => { e.stopPropagation(); promptNewFolder(child.path); });
+  row.querySelector(".folder-rename-btn").addEventListener("click", (e) => { e.stopPropagation(); promptRenameFolder(child.path, child.name); });
+  row.querySelector(".folder-delete-btn").addEventListener("click", (e) => { e.stopPropagation(); confirmDeleteFolder(child.path, child.name); });
+  row.addEventListener("dragstart", (e) => {
+    e.dataTransfer.setData("application/x-pnotes-folder", child.path);
+    e.dataTransfer.effectAllowed = "move";
+    draggingFolderPath = child.path;
+    row.classList.add("dragging");
+  });
+  row.addEventListener("dragend", () => {
+    draggingFolderPath = null;
+    row.classList.remove("dragging");
+  });
+  wireFolderDropTarget(row, child.path);
+  return row;
+}
+
+// Above the documents: breadcrumbs to the folder being viewed, and its subfolders.
+function renderLibFolderHeader(tree, node) {
+  const el = document.getElementById("libFolderHeader");
+  const n = libShownItems().length;
+  const crumbs = [];
+  if (libSelectedFolder === null) crumbs.push(`<span>All documents</span>`);
+  else {
+    crumbs.push(`<button data-all="1">All documents</button>`);
+    if (libSelectedFolder === "") crumbs.push(`<span>Unfiled</span>`);
+    else {
+      const parts = libSelectedFolder.split("/");
+      parts.forEach((part, i) => {
+        const p = parts.slice(0, i + 1).join("/");
+        crumbs.push(i === parts.length - 1 ? `<span>${escapeHtml(part)}</span>` : `<button data-path="${escapeHtml(p)}">${escapeHtml(part)}</button>`);
+      });
+    }
+  }
+  el.innerHTML = `<div class="libhome-crumbs">${crumbs.join(`<span class="sep">›</span>`)}<span class="n">${n} PDF${n === 1 ? "" : "s"}</span></div>`;
+  // Say plainly when a search or tag filter is hiding PDFs (counts in the folder panel follow it too).
+  if (libFilterActive()) {
+    const what = [libSearchQuery ? `matching “${escapeHtml(libSearchQuery)}”` : "", libSelectedTags ? `tagged ${[...libSelectedTags].map(escapeHtml).join(" or ")}` : ""].filter(Boolean).join(", ");
+    const note = document.createElement("div");
+    note.className = "libhome-filter-note";
+    note.innerHTML = `Showing only PDFs ${what}. <button>Show all</button>`;
+    note.querySelector("button").addEventListener("click", () => {
+      clearLibSearch();
+      libSelectedTags = null;
+      renderLibraryBrowserTree();
+    });
+    el.appendChild(note);
+  }
+  el.querySelectorAll(".libhome-crumbs button").forEach(b => b.addEventListener("click", () => {
+    selectLibFolder(b.dataset.all ? null : b.dataset.path);
+  }));
+  // Subfolders of a real folder, as quick links (and drop targets).
+  if (libSelectedFolder && node && node.children.size) {
+    const wrap = document.createElement("div");
+    wrap.className = "libhome-subfolders";
+    sortedChildFolders(node).forEach(child => {
+      const b = document.createElement("button");
+      b.className = "libhome-subfolder";
+      b.innerHTML = `${FOLDER_ICON}<span>${escapeHtml(child.name)}</span><span class="n">${countLibraryBrowserItems(child)}</span>`;
+      b.addEventListener("click", () => selectLibFolder(child.path));
+      wireFolderDropTarget(b, child.path);
+      wrap.appendChild(b);
+    });
+    el.appendChild(wrap);
+  }
+}
+
 const LIBBROWSE_ICON_ATTRS = `width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"`;
 const CHEVRON_ICON = (open) => `<svg class="libbrowse-chevron ${open ? "open" : ""}" ${LIBBROWSE_ICON_ATTRS}><path d="M9 6l6 6-6 6"/></svg>`;
 const ADD_ICON = `<svg ${LIBBROWSE_ICON_ATTRS}><path d="M12 5v14M5 12h14"/></svg>`;
 const RENAME_ICON = `<svg ${LIBBROWSE_ICON_ATTRS}><path d="M4 20h4L19 9a2.1 2.1 0 0 0-3-3L5 17z"/></svg>`;
 const DELETE_ICON = `<svg ${LIBBROWSE_ICON_ATTRS}><path d="M6 6l12 12M18 6L6 18"/></svg>`;
-
-function renderLibraryBrowserNode(node, depth) {
-  const frag = document.createDocumentFragment();
-
-  const childFolders = Array.from(node.children.values()).sort((a, b) => a.name.localeCompare(b.name));
-  const filtering = libFilterActive();
-  childFolders.forEach(child => {
-    if (filtering && !libNodeHasVisible(child)) return; // hide folders with no matches
-    const isOpen = filtering ? true : !libraryBrowserCollapsedFolders.has(child.path);
-    const row = document.createElement("div");
-    row.className = "libbrowse-folder-row";
-    row.draggable = true;
-    row.innerHTML = `
-      ${CHEVRON_ICON(isOpen)}
-      ${isOpen ? FOLDER_OPEN_ICON : FOLDER_ICON}
-      <span class="libbrowse-folder-name">${escapeHtml(child.name)}</span>
-      <span class="libbrowse-folder-count">${countLibraryBrowserItems(child)}</span>
-      <span class="libbrowse-folder-actions">
-        <button class="folder-add-btn" title="New subfolder" aria-label="New subfolder">${ADD_ICON}</button>
-        <button class="folder-rename-btn" title="Rename folder" aria-label="Rename folder">${RENAME_ICON}</button>
-        <button class="folder-delete-btn" title="Delete folder" aria-label="Delete folder">${DELETE_ICON}</button>
-      </span>
-    `;
-    row.querySelector(".libbrowse-folder-actions").setAttribute("draggable", "false");
-    row.addEventListener("click", (e) => {
-      if (e.target.closest(".libbrowse-folder-actions")) return;
-      if (libFilterActive()) return; // folders with matches are all shown open while filtering
-      if (libraryBrowserCollapsedFolders.has(child.path)) libraryBrowserCollapsedFolders.delete(child.path);
-      else libraryBrowserCollapsedFolders.add(child.path);
-      renderLibraryBrowser();
-    });
-    row.querySelector(".folder-add-btn").addEventListener("click", (e) => {
-      e.stopPropagation();
-      promptNewFolder(child.path);
-    });
-    row.querySelector(".folder-rename-btn").addEventListener("click", (e) => {
-      e.stopPropagation();
-      promptRenameFolder(child.path, child.name);
-    });
-    row.querySelector(".folder-delete-btn").addEventListener("click", (e) => {
-      e.stopPropagation();
-      confirmDeleteFolder(child.path, child.name);
-    });
-    row.addEventListener("dragstart", (e) => {
-      e.stopPropagation();
-      e.dataTransfer.setData("application/x-pnotes-folder", child.path);
-      e.dataTransfer.effectAllowed = "move";
-      draggingFolderPath = child.path;
-      row.classList.add("dragging");
-    });
-    row.addEventListener("dragend", () => {
-      draggingFolderPath = null;
-      row.classList.remove("dragging");
-    });
-    // Same block-as-drop-zone idea as the left panel (see renderTreeNode).
-    const block = document.createElement("div");
-    block.className = "libbrowse-folder-block";
-    wireFolderDropTarget(block, child.path);
-    block.appendChild(row);
-    if (isOpen) {
-      // Everything inside the folder sits in one indented box with a guide
-      // line down its left edge, so it's clear where the folder ends.
-      const children = document.createElement("div");
-      children.className = "libbrowse-folder-children";
-      children.style.setProperty("--depth", depth + 1);
-      children.appendChild(renderLibraryBrowserNode(child, depth + 1));
-      if (!children.childNodes.length) children.innerHTML = `<div class="libbrowse-folder-empty">Empty folder</div>`;
-      block.appendChild(children);
-    }
-    frag.appendChild(block);
-  });
-
-  const items = node.items.filter(libItemVisible).sort(compareLibItems);
-  if (libraryView === "thumbs" && items.length) {
-    const grid = document.createElement("div");
-    grid.className = "libbrowse-thumb-grid";
-    items.forEach(item => grid.appendChild(renderLibraryThumb(item)));
-    frag.appendChild(grid);
-  } else {
-    items.forEach(item => frag.appendChild(renderLibraryCard(item, depth)));
-  }
-
-  return frag;
-}
 
 // One-line version of a library document (the "Compact" view).
 const COPY_REF_ICON = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h2"/></svg>`;
@@ -6585,7 +6740,6 @@ function renderLibraryCompactRow(item, depth) {
   const meta = item.metadata || {};
   const row = document.createElement("div");
   row.className = "libbrowse-row";
-  // indentation comes from the folder box it sits in (.libbrowse-folder-children)
   row.draggable = true;
   const title = meta.title || item.filename;
   const typeLabel = libraryTypeLabel(meta.type);
@@ -6601,6 +6755,7 @@ function renderLibraryCompactRow(item, depth) {
   const citedLine = citedByHtml(item.hash);
   row.title = [title, authors, formatLibraryCardSubtitle(meta)].filter(Boolean).join("\n");
   row.innerHTML = `
+    ${DOC_ICON}
     ${typeLabel ? `<span class="libbrowse-row-type">${escapeHtml(typeLabel)}</span>` : ""}
     <span class="libbrowse-row-title">${escapeHtml(title)}${citedLine}</span>
     <span class="libbrowse-row-meta">${escapeHtml(metaLine)}</span>
@@ -6686,7 +6841,6 @@ function renderLibraryCard(item, depth) {
   const meta = item.metadata || {};
   const card = document.createElement("div");
   card.className = "libbrowse-card";
-  // indentation comes from the folder box it sits in (.libbrowse-folder-children)
   card.draggable = true;
   const title = meta.title || item.filename;
   const authors = (meta.authors || []).join(", ");
@@ -7051,8 +7205,9 @@ async function buildAskContext(scope, labelOnly) {
 
   if (kind === "library") {
     const all = libraryItemsCache;
-    const items = all.filter(libItemVisible).sort(compareLibItems);
-    const label = "Library · " + (items.length === all.length ? `${all.length} articles` : `${items.length} of ${all.length} articles (filtered)`);
+    const items = libShownItems();
+    const where = libSelectedFolder === null ? "Library" : libSelectedFolder === "" ? "Library · Unfiled" : `Library · ${libSelectedFolder}`;
+    const label = where + " · " + (items.length === all.length ? `${all.length} articles` : `${items.length} of ${all.length} articles`);
     if (labelOnly) return { label };
     if (all.some(it => !(it.hash in libAbstracts))) {
       try { Object.assign(libAbstracts, (await (await fetch("/api/abstracts")).json()).abstracts || {}); } catch (e) { /* send without them */ }

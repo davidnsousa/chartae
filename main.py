@@ -453,7 +453,10 @@ def _apa_author(name: str) -> str:
     if not parts:
         return name
     last = parts[-1]
-    initials = "".join(f"{p[0]}." for p in parts[:-1] if p)
+    # Lowercase particles ("do", "da", "de", "dos", "e", "van", "von", ...) are
+    # not given names, so they get no initial: "Teresa Margarida Calado do
+    # Monte" -> "Monte, T.M.C." rather than "Monte, T.M.C.d."
+    initials = "".join(f"{p[0]}." for p in parts[:-1] if p and not p.islower())
     return f"{last}, {initials}" if initials else last
 
 
