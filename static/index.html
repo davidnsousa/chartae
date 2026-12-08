@@ -1756,7 +1756,6 @@ function showPromptModal({ title, message = "", defaultValue = "", confirmLabel 
     function onCancel() { cleanup(); resolve(null); }
     function onKeydown(e) {
       if (e.key === "Enter") onConfirm();
-      if (e.key === "Escape") onCancel();
     }
     genericModalConfirm.addEventListener("click", onConfirm);
     genericModalCancel.addEventListener("click", onCancel);
@@ -4446,7 +4445,6 @@ function setPageTone(changes) {
   document.addEventListener("mousedown", (e) => {
     if (pop.classList.contains("open") && !e.target.closest(".page-tone")) pop.classList.remove("open");
   });
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape") pop.classList.remove("open"); });
   document.querySelectorAll("#ptPresets button").forEach(b =>
     b.addEventListener("click", () => setPageTone({ ...PAGE_TONE_PRESETS[b.dataset.preset] })));
   document.getElementById("ptBrightness").addEventListener("input", e => setPageTone({ brightness: +e.target.value }));
@@ -4464,7 +4462,6 @@ function setPageTone(changes) {
   document.addEventListener("mousedown", (e) => {
     if (pop.classList.contains("open") && !e.target.closest(".export-menu")) pop.classList.remove("open");
   });
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape") pop.classList.remove("open"); });
   pop.querySelectorAll(".export-opt").forEach(b => b.addEventListener("click", () => {
     pop.classList.remove("open");
     if (!currentHash) return;
@@ -6488,6 +6485,7 @@ async function ensureLibAbstracts() {
   });
   input.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && input.value) {
+      e.preventDefault(); // this Esc only clears the search
       input.value = ""; libSearchQuery = ""; renderLibraryBrowserTree();
     }
   });
@@ -7183,8 +7181,30 @@ async function closeTagsModal() {
 document.getElementById("tagsBtn").addEventListener("click", openTagsModal);
 document.getElementById("tagsDone").addEventListener("click", closeTagsModal);
 tagsModal.addEventListener("mousedown", e => { if (e.target === tagsModal) closeTagsModal(); });
-document.addEventListener("keydown", e => {
-  if (e.key === "Escape" && tagsModal.classList.contains("open") && !genericModal.classList.contains("open")) closeTagsModal();
+
+// ---- Esc closes the topmost pop-up or window, one per press ----
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape" || e.defaultPrevented) return;
+  const isOpen = id => document.getElementById(id)?.classList.contains("open");
+  const visible = id => { const el = document.getElementById(id); return el && el.offsetParent !== null; };
+  const closers = [
+    // a prompt / confirm / alert: Esc is its Cancel (or OK when that's the only button)
+    ["genericModal", () => (visible("genericModalCancel") ? genericModalCancel : genericModalConfirm).click()],
+    ["tagBubble", () => closeTagBubble()],
+    ["commentBubble", () => closeCommentBubble()],
+    ["highlightBubble", () => closeHighlightBubble()],
+    ["colorsModal", () => document.getElementById("mcCancel").click()],
+    ["settingsModal", () => { if (visible("settingsCancel")) document.getElementById("settingsCancel").click(); }],
+    ["tagsModal", () => closeTagsModal()],
+    // the add-file panel can only be dismissed once it has failed
+    ["addFileModal", () => { if (visible("addFileActions")) addFilePanel.hide(); }],
+    ["exportPop", () => document.getElementById("exportPop").classList.remove("open")],
+    ["pageTonePop", () => document.getElementById("pageTonePop").classList.remove("open")],
+  ];
+  for (const [id, close] of closers) {
+    if (isOpen(id)) { e.preventDefault(); close(); return; }
+  }
+  if (askPanelOpen()) { e.preventDefault(); setAskPanelOpen(false); }
 });
 
 // ---- Ask Claude side panel: available on every screen, chatting about
