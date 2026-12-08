@@ -136,6 +136,8 @@
   #sideAnnotationsList { flex: 1; min-height: 0; overflow-y: auto; margin-top: 0; padding: 0 12px 12px; }
   body.has-toc.lib-index #libAnnotsPane { display: none; }
   #sideAnnotationsFilter { flex-direction: column; align-items: flex-start; }
+  .lib-annots-hint { display: none; flex: none; margin: 0 14px 8px; font-size: calc(11.5px * var(--ui-scale)); opacity: 0.55; }
+  body.has-doc.doc-reading .lib-annots-hint { display: block; }
   .lib-search-row { flex: none; display: flex; align-items: center; gap: 6px; margin: 0 10px 10px 14px; }
   .lib-search-row input { flex: 1; min-width: 0; width: auto; margin: 0; }
   .lib-search-row button { flex: none; font-size: calc(12px * var(--ui-scale)); white-space: nowrap; }
@@ -723,21 +725,12 @@
   /* PDF viewer tab */
   .pdf-tab-layout { display: flex; gap: 20px; align-items: flex-start; }
   #pdfViewerScroll { flex: 1; min-width: 0; }
-  .pdf-annotations-panel {
-    width: 260px; flex-shrink: 0; position: sticky; top: 0;
-    max-height: calc(100vh - 140px); overflow-y: auto;
-    background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 12px;
-  }
-  .pdf-annotations-panel h3 { font-size: calc(12px * var(--ui-scale)); text-transform: uppercase; opacity: 0.5; margin: 0 0 8px; display: flex; align-items: center; justify-content: space-between; }
   .panel-show-btn { display: none; align-self: flex-start; width: 22px; padding: 10px 0; border-radius: 0 8px 8px 0; background: var(--panel); border: 1px solid var(--border); border-left: none; font-size: calc(16px * var(--ui-scale)); line-height: 1; cursor: pointer; opacity: 0.7; }
   .panel-show-btn:hover { opacity: 1; background: var(--btn); }
   body.lib-hidden #library { display: none; }
   body.lib-hidden #libShowBtn { display: block; }
   .pdf-annot-page-divider { font-size: calc(10.5px * var(--ui-scale)); text-transform: uppercase; opacity: 0.4; margin: 10px 4px 4px; }
   .pdf-annot-page-divider:first-child { margin-top: 0; }
-  #readingAnnotationsList { margin-top: 12px; }
-  /* The panel is narrow: color chips on one row, tag chips on the next. */
-  #readingAnnotationsFilter { flex-direction: column; align-items: flex-start; }
   .pdf-annot-body { flex: 1; min-width: 0; }
   .pdf-annot-body .note-tags-row { gap: 4px; margin-top: 4px; }
   .pdf-annot-item {
@@ -804,7 +797,6 @@
   #askToggleBtn { display: flex; align-items: center; }
   #askToggleBtn svg { display: block; }
   /* inside an article, the panel takes the place of the annotations panel */
-  body.ask-open #readingAnnotationsPanel { display: none !important; }
   #askToggleBtn.active { background: var(--accent-bg); color: var(--accent); }
   .ask-head { padding: 12px 14px 10px; border-bottom: 1px solid var(--border); }
   .ask-head-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: calc(14px * var(--ui-scale)); }
@@ -1158,6 +1150,7 @@ addEventListener("pagehide", function () { flushSettings(true); });
       </div>
     </div>
     <div id="libAnnotsPane" class="lib-pane">
+      <div class="lib-annots-hint">Click an annotation to paste it into your notes.</div>
       <div id="sideAnnotationsList"></div>
       <div id="sideAnnotationsFilter" class="notes-filter lib-tag-panel" style="display:none;">
         <h2>Filters</h2>
@@ -1328,14 +1321,6 @@ addEventListener("pagehide", function () { flushSettings(true); });
             </div>
             <textarea id="readingNotesTextarea" class="reading-notes-textarea" placeholder="Write your reading notes in Markdown…"></textarea>
             <div id="readingNotesPreview" class="reading-notes-preview" style="display:none;"></div>
-          </div>
-          <div id="readingAnnotationsPanel" class="pdf-annotations-panel">
-            <h3>Annotations</h3>
-            <div id="readingAnnotationsFilter" class="notes-filter" style="display:none;">
-              <span id="readingAnnotationsColorChips" class="notes-filter"></span>
-              <span id="readingAnnotationsTagChips" class="notes-filter"></span>
-            </div>
-            <div id="readingAnnotationsList"></div>
           </div>
         </div>
       </div>
@@ -3472,7 +3457,6 @@ function renderNotesList() {
     }
     renderNoteCard(note, list, query, "notesSearchInput", () => {
       renderTagFilter(allTagsFrom(allNotesCache));
-      readingAnnotationsPanel.refreshTags();
       sideAnnotationsPanel.refreshTags();
     });
   });
@@ -3683,14 +3667,12 @@ async function loadAndRenderNotes() {
   if (data.error) {
     area.innerHTML = `<div id="noNotesState">Could not read this PDF: ${escapeHtml(data.error)}</div>`;
     allNotesCache = [];
-    readingAnnotationsPanel.clear(`Could not read this PDF: ${data.error}`);
     sideAnnotationsPanel.clear(`Could not read this PDF: ${data.error}`);
     return;
   }
   if (!data.notes || !data.notes.length) {
     area.innerHTML = '<div id="noNotesState">No highlights or comments found in this PDF.</div>';
     allNotesCache = [];
-    readingAnnotationsPanel.clear("No highlights yet.");
     sideAnnotationsPanel.clear("No highlights yet.");
     return;
   }
@@ -3704,8 +3686,6 @@ async function loadAndRenderNotes() {
   searchInput.style.display = "block";
   renderNotesList();
 
-  readingAnnotationsPanel.renderFilters(colors);
-  readingAnnotationsPanel.renderList();
   sideAnnotationsPanel.renderFilters(colors);
   sideAnnotationsPanel.renderList();
 }
@@ -3818,14 +3798,10 @@ function createAnnotationsPanel({ filterId, chipsId, tagChipsId, listId, allBtnI
   return { clear, renderFilters, refreshTags, renderList };
 }
 
-const readingAnnotationsPanel = createAnnotationsPanel({
-  filterId: "readingAnnotationsFilter", chipsId: "readingAnnotationsColorChips", tagChipsId: "readingAnnotationsTagChips", listId: "readingAnnotationsList",
-  allBtnId: "readingFilterAllBtn", tagAllBtnId: "readingTagFilterAllBtn", onItemClick: (note) => pasteNoteIntoReadingNotes(note),
-});
-
 const sideAnnotationsPanel = createAnnotationsPanel({
   filterId: "sideAnnotationsFilter", chipsId: "sideAnnotationsColorChips", tagChipsId: "sideAnnotationsTagChips", listId: "sideAnnotationsList",
-  allBtnId: "sideFilterAllBtn", tagAllBtnId: "sideTagFilterAllBtn", onItemClick: (note) => jumpToHighlightInPdf(note),
+  allBtnId: "sideFilterAllBtn", tagAllBtnId: "sideTagFilterAllBtn", // On the Reading notes tab a click pastes the annotation into the notes; elsewhere it jumps to it in the PDF.
+  onItemClick: (note) => (activeDocTab() === "reading" ? pasteNoteIntoReadingNotes(note) : jumpToHighlightInPdf(note)),
 });
 
 // Reading view's left panel: File annotations / Index tabs; the choice is remembered.
@@ -4150,6 +4126,7 @@ async function switchDocTab(tab) {
   const isNotes = tab === "notes";
   // The side panel (File annotations / Index) is for the PDF and Reading notes tabs only.
   document.body.classList.toggle("doc-overview", isNotes);
+  document.body.classList.toggle("doc-reading", isReading);
 
   document.getElementById("docContent").classList.toggle("pdf-mode", isPdf || isReading);
   document.getElementById("pdfTabBtn").classList.toggle("active", isPdf);
