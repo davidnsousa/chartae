@@ -136,8 +136,6 @@
   #sideAnnotationsList { flex: 1; min-height: 0; overflow-y: auto; margin-top: 0; padding: 0 12px 12px; }
   body.has-toc.lib-index #libAnnotsPane { display: none; }
   #sideAnnotationsFilter { flex-direction: column; align-items: flex-start; }
-  .lib-annots-hint { display: none; flex: none; margin: 0 14px 8px; font-size: calc(11.5px * var(--ui-scale)); opacity: 0.55; }
-  body.has-doc.doc-reading .lib-annots-hint { display: block; }
   .lib-search-row { flex: none; display: flex; align-items: center; gap: 6px; margin: 0 10px 10px 14px; }
   .lib-search-row input { flex: 1; min-width: 0; width: auto; margin: 0; }
   .lib-search-row button { flex: none; font-size: calc(12px * var(--ui-scale)); white-space: nowrap; }
@@ -738,6 +736,13 @@
     border-radius: 6px; font-size: calc(12.5px * var(--ui-scale)); line-height: 1.4;
   }
   .pdf-annot-item:hover { background: var(--hover); }
+  .pdf-annot-actions { display: flex; flex-direction: column; gap: 2px; flex: none; opacity: 0; }
+  .pdf-annot-item:hover .pdf-annot-actions, .pdf-annot-actions:focus-within { opacity: 1; }
+  .pdf-annot-actions button {
+    background: transparent; border: none; color: var(--text); opacity: 0.55; padding: 2px 5px; border-radius: 4px;
+    cursor: pointer; font-size: calc(12px * var(--ui-scale)); line-height: 1;
+  }
+  .pdf-annot-actions button:hover { opacity: 1; background: var(--border); }
   .pdf-annot-dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; margin-top: 4px; }
   .pdf-annot-text {
     overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical;
@@ -1150,7 +1155,6 @@ addEventListener("pagehide", function () { flushSettings(true); });
       </div>
     </div>
     <div id="libAnnotsPane" class="lib-pane">
-      <div class="lib-annots-hint">Click an annotation to paste it into your notes.</div>
       <div id="sideAnnotationsList"></div>
       <div id="sideAnnotationsFilter" class="notes-filter lib-tag-panel" style="display:none;">
         <h2>Filters</h2>
@@ -3786,10 +3790,23 @@ function createAnnotationsPanel({ filterId, chipsId, tagChipsId, listId, allBtnI
           <span class="pdf-annot-text">${linkifyAndHighlight(note.text, "", note.hash || currentHash)}</span>
           ${renderTagsRow(note)}
         </div>
+        <span class="pdf-annot-actions">
+          <button class="pdf-annot-edit" title="Color, tags, comment" aria-label="Edit annotation">✎</button>
+          <button class="pdf-annot-copy" title="Copy to reading notes" aria-label="Copy to reading notes">❝</button>
+        </span>
       `;
       item.addEventListener("click", (e) => {
-        if (e.target.closest(".citation-link")) return;
+        if (e.target.closest(".citation-link") || e.target.closest(".pdf-annot-actions")) return;
         onItemClick(note);
+      });
+      // The same pop-up as clicking the highlight in the PDF.
+      item.querySelector(".pdf-annot-edit").addEventListener("click", (e) => {
+        e.stopPropagation();
+        openHighlightBubble(e.currentTarget.getBoundingClientRect(), note);
+      });
+      item.querySelector(".pdf-annot-copy").addEventListener("click", (e) => {
+        e.stopPropagation();
+        pasteNoteIntoReadingNotes(note);
       });
       list.appendChild(item);
     });
@@ -3800,8 +3817,7 @@ function createAnnotationsPanel({ filterId, chipsId, tagChipsId, listId, allBtnI
 
 const sideAnnotationsPanel = createAnnotationsPanel({
   filterId: "sideAnnotationsFilter", chipsId: "sideAnnotationsColorChips", tagChipsId: "sideAnnotationsTagChips", listId: "sideAnnotationsList",
-  allBtnId: "sideFilterAllBtn", tagAllBtnId: "sideTagFilterAllBtn", // On the Reading notes tab a click pastes the annotation into the notes; elsewhere it jumps to it in the PDF.
-  onItemClick: (note) => (activeDocTab() === "reading" ? pasteNoteIntoReadingNotes(note) : jumpToHighlightInPdf(note)),
+  allBtnId: "sideFilterAllBtn", tagAllBtnId: "sideTagFilterAllBtn", onItemClick: (note) => jumpToHighlightInPdf(note),
 });
 
 // Reading view's left panel: File annotations / Index tabs; the choice is remembered.
@@ -4067,16 +4083,26 @@ document.getElementById("readingWriteBtn").addEventListener("click", setReadingM
 document.getElementById("readingPreviewBtn").addEventListener("click", setReadingModePreview);
 document.getElementById("readingNotesTextarea").addEventListener("input", scheduleReadingNotesSave);
 
+// On the Reading notes tab the quote goes in at the cursor; from another tab
+// it is added at the end of the notes.
 function pasteNoteIntoReadingNotes(note) {
   const ta = document.getElementById("readingNotesTextarea");
-  setReadingModeWrite();
+  const onReading = activeDocTab() === "reading";
   const insertion = `> ${note.text} (${notePagesLabel(note).replace(".", ". ")})\n\n`;
-  const start = ta.selectionStart ?? ta.value.length;
-  const end = ta.selectionEnd ?? ta.value.length;
-  ta.value = ta.value.slice(0, start) + insertion + ta.value.slice(end);
-  const cursor = start + insertion.length;
-  ta.focus();
-  ta.setSelectionRange(cursor, cursor);
+  if (onReading) {
+    setReadingModeWrite();
+    const start = ta.selectionStart ?? ta.value.length;
+    const end = ta.selectionEnd ?? ta.value.length;
+    ta.value = ta.value.slice(0, start) + insertion + ta.value.slice(end);
+    const cursor = start + insertion.length;
+    ta.focus();
+    ta.setSelectionRange(cursor, cursor);
+  } else {
+    const sep = ta.value && !ta.value.endsWith("\n\n") ? (ta.value.endsWith("\n") ? "\n" : "\n\n") : "";
+    ta.value += sep + insertion;
+    if (document.getElementById("readingNotesPreview").style.display !== "none") setReadingModePreview();
+    flashStatus("Copied to reading notes");
+  }
   scheduleReadingNotesSave();
 }
 
@@ -4126,7 +4152,6 @@ async function switchDocTab(tab) {
   const isNotes = tab === "notes";
   // The side panel (File annotations / Index) is for the PDF and Reading notes tabs only.
   document.body.classList.toggle("doc-overview", isNotes);
-  document.body.classList.toggle("doc-reading", isReading);
 
   document.getElementById("docContent").classList.toggle("pdf-mode", isPdf || isReading);
   document.getElementById("pdfTabBtn").classList.toggle("active", isPdf);
@@ -5132,7 +5157,8 @@ function openHighlightBubble(anchorRect, existingNote) {
   const bw = bubble.offsetWidth || 170;
   const bh = bubble.offsetHeight || 40;
   const left = Math.min(Math.max(anchorRect.left + anchorRect.width / 2 - bw / 2, 8), window.innerWidth - bw - 8);
-  const top = Math.max(anchorRect.top - bh - 10, 8);
+  const above = anchorRect.top - bh - 10;
+  const top = above >= 8 ? above : Math.min(anchorRect.bottom + 10, window.innerHeight - bh - 8);
   bubble.style.left = left + "px";
   bubble.style.top = top + "px";
 
@@ -5224,6 +5250,7 @@ function openHighlightBubble(anchorRect, existingNote) {
       await deleteHighlightNote(existingNote, null);
       redrawHighlightPages(existingNote);
       closeHighlightBubble();
+      if ((existingNote.hash || currentHash) === currentHash) sideAnnotationsPanel.renderList();
     });
   }
 }
