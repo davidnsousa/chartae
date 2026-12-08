@@ -114,15 +114,16 @@
     color: var(--text); opacity: 0.55; cursor: pointer; font: inherit; font-size: calc(12.5px * var(--ui-scale)); white-space: nowrap;
   }
   .lib-tab:hover { opacity: 0.85; background: none; }
+  .lib-tab-title { cursor: default; }
   .lib-tabs #libHideBtn { margin-left: auto; }
-  .lib-tab-library, body.has-doc.lib-annots .lib-tab-annots,
-  body.has-doc.has-toc.lib-index .lib-tab-index { opacity: 1; border-bottom-color: var(--accent); }
-  body.has-doc.lib-annots .lib-tab-library,
-  body.has-doc.has-toc.lib-index .lib-tab-library { opacity: 0.55; border-bottom-color: transparent; }
-  body:not(.has-doc) .lib-tab-annots, body:not(.has-doc) .lib-tab-index, body:not(.has-toc) .lib-tab-index { display: none; }
+  /* Reading view panel: the open PDF's annotations, or its Index when it has one.
+     (The old document-list pane stays in the page, hidden: the top tabs and the Library tab do that job.) */
+  #libLibraryPane { display: none !important; }
+  .lib-tab-title, .lib-tab-annots, body.has-toc.lib-index .lib-tab-index { opacity: 1; border-bottom-color: var(--accent); }
+  body.has-toc.lib-index .lib-tab-annots { opacity: 0.55; border-bottom-color: transparent; }
+  body:not(.has-toc) .lib-tab-index { display: none; }
   #libIndexPane { display: none; }
-  body.has-doc.has-toc.lib-index #libIndexPane { display: flex; }
-  body.has-doc.has-toc.lib-index #libLibraryPane { display: none; }
+  body.has-toc.lib-index #libIndexPane { display: flex; }
   #libIndexList { flex: 1; min-height: 0; overflow-y: auto; padding: 0 8px 12px; }
   .lib-index-item {
     display: flex; align-items: baseline; gap: 8px; padding-top: 5px; padding-bottom: 5px; padding-right: 6px; border-radius: 5px;
@@ -132,10 +133,8 @@
   .lib-index-title { flex: 1; min-width: 0; }
   .lib-index-page { flex: none; font-size: calc(11px * var(--ui-scale)); color: var(--faint); font-variant-numeric: tabular-nums; }
   .lib-pane { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-  #libAnnotsPane { display: none; }
   #sideAnnotationsList { flex: 1; min-height: 0; overflow-y: auto; margin-top: 0; padding: 0 12px 12px; }
-  body.has-doc.lib-annots #libAnnotsPane { display: flex; }
-  body.has-doc.lib-annots #libLibraryPane { display: none; }
+  body.has-toc.lib-index #libAnnotsPane { display: none; }
   #sideAnnotationsFilter { flex-direction: column; align-items: flex-start; }
   .lib-search-row { flex: none; display: flex; align-items: center; gap: 6px; margin: 0 10px 10px 14px; }
   .lib-search-row input { flex: 1; min-width: 0; width: auto; margin: 0; }
@@ -262,49 +261,31 @@
   #graphZoomLevel { font-size: calc(11px * var(--ui-scale)); color: var(--muted); min-width: 38px; text-align: right; font-variant-numeric: tabular-nums; }
 
   /* Home Library tab: folder tree on the left, the chosen folder's PDFs on the right. */
-  .libhome-layout { display: flex; align-items: flex-start; gap: 22px; }
-  .libhome-nav {
-    position: sticky; top: 0; flex: none; width: 240px; max-height: calc(100vh - 110px); overflow-y: auto;
-    padding: 6px; border: 1px solid var(--border); border-radius: 8px;
-    background: color-mix(in srgb, var(--panel) 45%, transparent); font-size: calc(13px * var(--ui-scale));
+  /* Home Library tab: a folder sidebar shaped like the #library panel of the other views. */
+  #libFolderPanel {
+    display: none; width: 260px; min-width: 260px; background: var(--panel); border-right: 1px solid var(--border);
+    overflow: hidden; flex-direction: column;
   }
-  .libhome-content { flex: 1; min-width: 0; }
-  .libnav-head {
-    display: flex; align-items: center; justify-content: space-between; padding: 4px 6px 6px;
-    font-size: calc(11px * var(--ui-scale)); text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted);
-  }
-  .libnav-head button {
-    display: flex; align-items: center; justify-content: center; width: 22px; height: 22px; padding: 0;
-    background: transparent; border: none; color: var(--muted); border-radius: 5px; cursor: pointer;
-  }
-  .libnav-head button:hover { color: var(--text); background: var(--border); }
-  .libnav-sep { height: 1px; background: var(--border); margin: 5px 4px; }
+  body.home-library #libFolderPanel { display: flex; }
+  body.home-library.lib-hidden #libFolderPanel { display: none; }
+  #libFolderNewBtn { margin-left: auto; font-size: calc(12px * var(--ui-scale)); }
+  #libFolderNav { flex: 1; min-height: 0; overflow-y: auto; padding-bottom: 12px; }
+  .libnav-sep { height: 1px; background: var(--border); margin: 4px 0; }
   .libnav-row {
-    display: flex; align-items: center; gap: 6px; padding: 0 6px 0 calc(6px + var(--depth, 0) * 16px);
+    padding-left: calc(10px + var(--depth, 0) * 16px); border-left: 3px solid transparent;
     /* Fixed height: showing the hover buttons must not make the row (and everything below it) move. */
-    box-sizing: border-box; height: calc(28px * var(--ui-scale)); min-height: 26px;
-    border-radius: 6px; cursor: pointer; user-select: none;
+    box-sizing: border-box; height: calc(31px * var(--ui-scale)); padding-top: 0; padding-bottom: 0;
   }
-  .libnav-row:hover { background: var(--hover); }
-  .libnav-row.active { background: var(--accent-bg); color: var(--text); }
+  .libnav-row.active { border-left-color: var(--accent); background: var(--hover); opacity: 1; }
   .libnav-row.active .libbrowse-folder-icon, .libnav-row.active .doc-icon { color: var(--accent); }
-  .libnav-row.drag-over { background: var(--drag); outline: 1px dashed var(--accent); outline-offset: -2px; }
-  .libnav-row.dragging { opacity: 0.4; }
-  .libnav-toggle { flex: none; display: flex; width: 14px; justify-content: center; color: var(--faint); }
-  .libnav-toggle:hover { color: var(--text); }
-  .libnav-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .libnav-row.active .libnav-name { font-weight: 600; }
-  .libnav-count { flex: none; font-size: calc(11px * var(--ui-scale)); color: var(--faint); font-variant-numeric: tabular-nums; }
-  .libnav-actions { display: none; gap: 1px; flex: none; }
-  .libnav-row:hover .libnav-actions, .libnav-actions:focus-within { display: flex; }
-  .libnav-row:hover .libnav-count { display: none; }
-  .libnav-actions button {
-    display: flex; align-items: center; justify-content: center; width: 20px; height: 20px; padding: 0;
-    background: transparent; border: none; color: var(--muted); border-radius: 4px; cursor: pointer;
-  }
-  .libnav-actions button svg { width: 12px; height: 12px; }
-  .libnav-actions button:hover { color: var(--text); background: var(--border); }
-  .libnav-actions .folder-delete-btn:hover { color: var(--danger); background: var(--danger-bg); }
+  .libnav-row .lib-folder-chevron { opacity: 0.7; }
+  .libnav-row .lib-folder-chevron:hover { opacity: 1; }
+  .libnav-row.active .lib-folder-name { font-weight: 600; }
+  .libnav-count { flex: none; font-size: calc(11px * var(--ui-scale)); opacity: 0.5; font-variant-numeric: tabular-nums; }
+  .libnav-row:hover .libnav-count, .libnav-row:focus-within .libnav-count { display: none; }
+  .libnav-row .lib-folder-actions { display: none; opacity: 1; }
+  .libnav-row:hover .lib-folder-actions, .libnav-row .lib-folder-actions:focus-within { display: flex; }
+  .libnav-row .folder-delete-btn:hover { color: var(--danger); background: var(--danger-bg); }
   .libbrowse-chevron { display: block; flex: none; transition: transform 0.1s; }
   .libbrowse-chevron.open { transform: rotate(90deg); }
   .libbrowse-folder-icon { flex: none; color: var(--secondary); }
@@ -388,7 +369,10 @@
   .libbrowse-row:hover .libbrowse-row-btns { opacity: 1; }
   /* On the home Library tab the main window already shows the whole folder
      tree, so the left panel (and its show-arrow) are hidden there. */
-  body.home-library #library, body.home-library #libShowBtn { display: none !important; }
+  body.home-library #library { display: none !important; }
+  /* All annotations and Graph tabs: the reading view's document list has no job there. */
+  body:not(.has-doc):not(.home-library) #library,
+  body:not(.has-doc):not(.home-library) #libShowBtn { display: none !important; }
 
   .libbrowse-card {
     background: var(--panel); border: 1px solid var(--border); border-radius: 8px;
@@ -1156,10 +1140,9 @@ addEventListener("pagehide", function () { flushSettings(true); });
 <div class="body-row">
   <div id="library">
     <div class="lib-tabs">
-      <button class="lib-tab lib-tab-library" id="libTabLibrary">Library</button>
       <button class="lib-tab lib-tab-annots" id="libTabAnnots">File annotations</button>
       <button class="lib-tab lib-tab-index" id="libTabIndex">Index</button>
-      <button id="libHideBtn" class="lib-new-folder-btn" title="Hide library panel">&lsaquo;</button>
+      <button id="libHideBtn" class="lib-new-folder-btn" title="Hide side panel">&lsaquo;</button>
     </div>
     <div id="libLibraryPane" class="lib-pane">
       <div class="lib-search-row">
@@ -1183,8 +1166,17 @@ addEventListener("pagehide", function () { flushSettings(true); });
     <div id="libIndexPane" class="lib-pane"><div id="libIndexList"></div></div>
   </div>
 
+  <div id="libFolderPanel">
+    <div class="lib-tabs">
+      <span class="lib-tab lib-tab-title">Folders</span>
+      <button id="libFolderNewBtn" class="lib-new-folder-btn" title="New folder">+ Folder</button>
+      <button id="libFolderHideBtn" class="lib-new-folder-btn" title="Hide folder panel">&lsaquo;</button>
+    </div>
+    <nav id="libFolderNav" aria-label="Folders"></nav>
+  </div>
+
   <div id="pageTip"></div>
-  <button id="libShowBtn" class="panel-show-btn" title="Show library panel">&rsaquo;</button>
+  <button id="libShowBtn" class="panel-show-btn" title="Show side panel">&rsaquo;</button>
 
   <div id="main">
     <div id="emptyState">
@@ -1283,9 +1275,6 @@ addEventListener("pagehide", function () { flushSettings(true); });
       </div>
 
       <div id="homeLibraryPanel" class="content-col home-library-panel">
-       <div class="libhome-layout">
-        <nav id="libFolderNav" class="libhome-nav" aria-label="Folders"></nav>
-        <div class="libhome-content">
         <div class="libbrowse-toolbar">
           <div class="libbrowse-sortrow">
             <label>Sort by
@@ -1314,8 +1303,6 @@ addEventListener("pagehide", function () { flushSettings(true); });
         <div id="homeLibTagChips" class="notes-filter"></div>
         <div id="libFolderHeader" class="libhome-header"></div>
         <div id="libraryBrowserTree"></div>
-        </div>
-       </div>
       </div>
     </div>
 
@@ -2280,6 +2267,7 @@ async function confirmDeleteFolder(path, name) {
 
 document.getElementById("newFolderBtn").addEventListener("click", () => promptNewFolder(""));
 // In the home Library tab, a new folder goes inside the folder being viewed.
+document.getElementById("libFolderNewBtn").addEventListener("click", () => promptNewFolder(libSelectedFolder || ""));
 document.getElementById("homeNewFolderBtn").addEventListener("click", () => promptNewFolder(libSelectedFolder || ""));
 document.getElementById("librarySearchInput").addEventListener("input", () => renderLibraryList());
 
@@ -2328,7 +2316,7 @@ function updateHeaderNav(hasDoc) {
     document.getElementById(id).classList.toggle("active", !hasDoc && tab === lastHomeTab);
   }
   renderOpenDocTabs();
-  // The left library panel is hidden only on the home Library tab (no PDF open).
+  // The reading view's library panel shows only with a PDF open; the home Library tab has its own folder panel.
   document.body.classList.toggle("home-library", !hasDoc && isHomeLibraryTabVisible());
   document.body.classList.toggle("has-doc", !!hasDoc);
   if (!hasDoc) {
@@ -3767,14 +3755,12 @@ const sideAnnotationsPanel = createAnnotationsPanel({
   allBtnId: "sideFilterAllBtn", tagAllBtnId: "sideTagFilterAllBtn", onItemClick: (note) => jumpToHighlightInPdf(note),
 });
 
-// Left panel: Library / File annotations tabs; the choice is remembered.
+// Reading view's left panel: File annotations / Index tabs; the choice is remembered.
 function setLibPanelTab(tab) {
-  document.body.classList.toggle("lib-annots", tab === "annots");
   document.body.classList.toggle("lib-index", tab === "index");
   lsSet("chartae-lib-panel-tab", tab);
 }
-setLibPanelTab(lsGet("chartae-lib-panel-tab") || "library");
-document.getElementById("libTabLibrary").addEventListener("click", () => setLibPanelTab("library"));
+setLibPanelTab(lsGet("chartae-lib-panel-tab") === "index" ? "index" : "annots");
 document.getElementById("libTabAnnots").addEventListener("click", () => setLibPanelTab("annots"));
 document.getElementById("libTabIndex").addEventListener("click", () => setLibPanelTab("index"));
 
@@ -5248,10 +5234,10 @@ async function commitHighlight(color) {
   const setup = (cls, key, hideId, showId) => {
     document.body.classList.toggle(cls, read(key));
     const set = hidden => { document.body.classList.toggle(cls, hidden); write(key, hidden); };
-    document.getElementById(hideId).addEventListener("click", () => set(true));
+    [].concat(hideId).forEach(id => document.getElementById(id).addEventListener("click", () => set(true)));
     document.getElementById(showId).addEventListener("click", () => set(false));
   };
-  setup("lib-hidden", "chartae-hide-library", "libHideBtn", "libShowBtn");
+  setup("lib-hidden", "chartae-hide-library", ["libHideBtn", "libFolderHideBtn"], "libShowBtn");
 })();
 
 // ---- theme + custom colors (saved in the settings, applied live) ----
@@ -6580,8 +6566,7 @@ function selectLibFolder(path) {
 function renderLibFolderNav(tree) {
   const nav = document.getElementById("libFolderNav");
   const scroll = nav.scrollTop;
-  nav.innerHTML = `<div class="libnav-head">Folders<button title="New folder" aria-label="New folder">${ADD_ICON}</button></div>`;
-  nav.querySelector(".libnav-head button").addEventListener("click", () => promptNewFolder(""));
+  nav.innerHTML = "";
 
   const unfiled = tree.items.filter(libItemVisible).length;
   const all = libraryItemsCache.filter(libItemVisible).length;
@@ -6607,8 +6592,8 @@ const UNFILED_ICON = DOC_ICON;
 
 function renderLibNavRow({ label, path, count, icon, dropPath }) {
   const row = document.createElement("div");
-  row.className = "libnav-row" + (libSelectedFolder === path ? " active" : "");
-  row.innerHTML = `<span class="libnav-toggle"></span>${icon}<span class="libnav-name">${escapeHtml(label)}</span><span class="libnav-count">${count}</span>`;
+  row.className = "lib-folder-row libnav-row" + (libSelectedFolder === path ? " active" : "");
+  row.innerHTML = `<span class="lib-folder-chevron"></span>${icon}<span class="lib-folder-name">${escapeHtml(label)}</span><span class="libnav-count">${count}</span>`;
   row.addEventListener("click", () => selectLibFolder(path));
   if (dropPath !== undefined) wireFolderDropTarget(row, dropPath);
   return row;
@@ -6616,25 +6601,25 @@ function renderLibNavRow({ label, path, count, icon, dropPath }) {
 
 function renderLibNavFolderRow(child, depth, open) {
   const row = document.createElement("div");
-  row.className = "libnav-row" + (libSelectedFolder === child.path ? " active" : "");
+  row.className = "lib-folder-row libnav-row" + (libSelectedFolder === child.path ? " active" : "");
   row.style.setProperty("--depth", depth);
   row.draggable = true;
   row.title = child.path;
   const hasChildren = child.children.size > 0;
   row.innerHTML = `
-    <span class="libnav-toggle">${hasChildren ? CHEVRON_ICON(open) : ""}</span>
+    <span class="lib-folder-chevron ${open ? "open" : ""}">${hasChildren ? "▸" : ""}</span>
     ${libSelectedFolder === child.path ? FOLDER_OPEN_ICON : FOLDER_ICON}
-    <span class="libnav-name">${escapeHtml(child.name)}</span>
+    <span class="lib-folder-name">${escapeHtml(child.name)}</span>
     <span class="libnav-count">${countLibraryBrowserItems(child)}</span>
-    <span class="libnav-actions">
-      <button class="folder-add-btn" title="New subfolder" aria-label="New subfolder">${ADD_ICON}</button>
-      <button class="folder-rename-btn" title="Rename folder" aria-label="Rename folder">${RENAME_ICON}</button>
-      <button class="folder-delete-btn" title="Delete folder" aria-label="Delete folder">${DELETE_ICON}</button>
+    <span class="lib-folder-actions">
+      <button class="folder-add-btn" title="New subfolder" aria-label="New subfolder">+</button>
+      <button class="folder-rename-btn" title="Rename folder" aria-label="Rename folder">✎</button>
+      <button class="folder-delete-btn" title="Delete folder" aria-label="Delete folder">✕</button>
     </span>`;
-  row.querySelector(".libnav-actions").setAttribute("draggable", "false");
+  row.querySelector(".lib-folder-actions").setAttribute("draggable", "false");
   row.addEventListener("click", (e) => {
-    if (e.target.closest(".libnav-actions")) return;
-    if (hasChildren && e.target.closest(".libnav-toggle")) {
+    if (e.target.closest(".lib-folder-actions")) return;
+    if (hasChildren && e.target.closest(".lib-folder-chevron")) {
       if (open) libraryBrowserCollapsedFolders.add(child.path);
       else libraryBrowserCollapsedFolders.delete(child.path);
       renderLibraryBrowserTree();
