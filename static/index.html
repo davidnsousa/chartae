@@ -372,7 +372,8 @@
   body.home-library #library { display: none !important; }
   /* All annotations and Graph tabs: the reading view's document list has no job there. */
   body:not(.has-doc):not(.home-library) #library,
-  body:not(.has-doc):not(.home-library) #libShowBtn { display: none !important; }
+  body:not(.has-doc):not(.home-library) #libShowBtn,
+  body.has-doc.doc-overview #library, body.has-doc.doc-overview #libShowBtn { display: none !important; }
 
   .libbrowse-card {
     background: var(--panel); border: 1px solid var(--border); border-radius: 8px;
@@ -4075,6 +4076,8 @@ async function switchDocTab(tab) {
   const isPdf = tab === "pdf";
   const isReading = tab === "reading";
   const isNotes = tab === "notes";
+  // The side panel (File annotations / Index) is for the PDF and Reading notes tabs only.
+  document.body.classList.toggle("doc-overview", isNotes);
 
   document.getElementById("docContent").classList.toggle("pdf-mode", isPdf || isReading);
   document.getElementById("pdfTabBtn").classList.toggle("active", isPdf);
