@@ -22,6 +22,10 @@
     --muted: #5c5c70; --faint: #8a8a9c; --danger-bg: #fbe3e8; --danger-bg-hover: #f6d0d8;
     --drag: #dbe8f5; --accent-bg: #dbeaf5; --ok-bg: #dcf1e3; --secondary-hover: #5b21b6;
   }
+  /* Our own selection colour: some browsers' default in a dark colour scheme
+     is near-black, invisible on the dark panels. (The PDF text layer keeps its
+     own transparent rule - chartae draws that selection itself.) */
+  ::selection { background: color-mix(in srgb, var(--accent) 40%, transparent); }
   .settings-colors { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 16px; margin-top: 10px; }
   .settings-colors label { display: flex; align-items: center; justify-content: space-between; font-size: calc(13px * var(--ui-scale)); gap: 8px; }
   .settings-colors input[type="color"] { width: 36px; height: 24px; padding: 0; border: 1px solid var(--border); border-radius: 4px; background: transparent; cursor: pointer; }
