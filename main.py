@@ -24,7 +24,9 @@ import json
 import asyncio
 import colorsys
 import hashlib
+import copy
 import datetime
+import functools
 import shutil
 import signal
 import subprocess
@@ -68,6 +70,21 @@ async def lifespan(app):
 
 
 app = FastAPI(lifespan=lifespan)
+
+# Changes to a library PDF (highlights, colors, comments) and the manifest
+# entry that goes with them are made one at a time, as they were when these
+# endpoints ran on the event loop - but in a worker thread, so the page's
+# other requests (switching tabs, loading lists) aren't held up meanwhile.
+_pdf_edit_lock = threading.Lock()
+
+
+def one_pdf_edit_at_a_time(fn):
+    @functools.wraps(fn)
+    def wrapper(*args, **kwargs):
+        with _pdf_edit_lock:
+            return fn(*args, **kwargs)
+    return wrapper
+
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
 # Only answer requests made to chartae itself. Checking Host stops DNS
@@ -846,25 +863,29 @@ def import_pdf_bytes(data: bytes, filename: str, original_path: Optional[str]) -
 
         candidates = find_metadata_candidates(initial_path)
 
-        manifest[file_hash] = {
-            "filename": initial_name,
-            "original_filename": filename,
-            "original_path": original_path,
-            "added_at": now,
-            "last_opened": now,
-            "folder": None,
-            "doc_tags": [],
-            "abstract_override": None,
-            "reading_notes": "",
-            "metadata": dict(EMPTY_METADATA),
-            "metadata_candidates": candidates,
-        }
-    else:
-        entry["last_opened"] = now
-        if original_path is not None:
-            entry["original_path"] = original_path
-        manifest[file_hash] = entry
+        # the lookups online took a while: add the entry to the manifest as it is now
+        with _pdf_edit_lock:
+            manifest = load_manifest(data_dir)
+            manifest[file_hash] = {
+                "filename": initial_name,
+                "original_filename": filename,
+                "original_path": original_path,
+                "added_at": now,
+                "last_opened": now,
+                "folder": None,
+                "doc_tags": [],
+                "abstract_override": None,
+                "reading_notes": "",
+                "metadata": dict(EMPTY_METADATA),
+                "metadata_candidates": candidates,
+            }
+            save_manifest(data_dir, manifest)
+        return file_hash
 
+    entry["last_opened"] = now
+    if original_path is not None:
+        entry["original_path"] = original_path
+    manifest[file_hash] = entry
     save_manifest(data_dir, manifest)
     return file_hash
 
@@ -988,7 +1009,7 @@ def _order_by_reading_position(items, x_key, y_key, page_width):
     return left + right
 
 
-def extract_notes(pdf_path: Path) -> list:
+def _extract_notes_uncached(pdf_path: Path) -> list:
     """Read every annotation already embedded in the PDF and return them
     as plain dicts, ordered into reading order (page, then column-aware
     top-to-bottom - see _order_by_reading_position - rather than a plain
@@ -1044,6 +1065,12 @@ def extract_notes(pdf_path: Path) -> list:
 
 
 # ---------- reading link annotations (page jumps and external URLs) ----------
+
+def extract_notes(pdf_path: Path) -> list:
+    """_extract_notes_uncached(), kept per file version (see cached_for_file);
+    callers get their own copy, since they add tags and merge groups into it."""
+    return copy.deepcopy(cached_for_file("notes", pdf_path, lambda: _extract_notes_uncached(pdf_path)))
+
 
 def extract_links(pdf_path: Path) -> list:
     """Every clickable link annotation in the PDF, as plain dicts the PDF
@@ -1202,36 +1229,72 @@ def _rects_for_span(spans, start, end):
     return rects
 
 
+# Per-file results that only change when the file does, kept until its
+# modification time or size changes: name -> {path: (stamp, value)}.
+_file_caches: dict = {}
+_file_caches_lock = threading.Lock()
+
+
+def cached_for_file(name: str, path: Path, compute):
+    """compute(), or its earlier result for this same version of the file."""
+    st = path.stat()
+    stamp = (st.st_mtime_ns, st.st_size)
+    key = str(path)
+    with _file_caches_lock:
+        hit = _file_caches.get(name, {}).get(key)
+    if hit and hit[0] == stamp:
+        return hit[1]
+    value = compute()
+    with _file_caches_lock:
+        _file_caches.setdefault(name, {})[key] = (stamp, value)
+    return value
+
+
+def _citation_spans_in_pdf(pdf_path: Path) -> list:
+    """Every citation-like span in the PDF, matched or not, with its boxes:
+    the slow part of extract_citation_links (a walk over every page's
+    words), so it's cached per file version."""
+    def compute():
+        found = []
+        doc = fitz.open(pdf_path)
+        try:
+            for page_index in range(len(doc)):
+                full_text, spans = _page_words_with_offsets(doc[page_index])
+                for start, end, surname, year in find_citation_spans(full_text):
+                    found.append((page_index + 1, surname.lower(), year, full_text[start:end],
+                                  _rects_for_span(spans, start, end)))
+        finally:
+            doc.close()
+        return found
+    return cached_for_file("citation-spans", pdf_path, compute)
+
+
 def extract_citation_links(pdf_path: Path, manifest: dict, exclude_hash: str) -> list:
     """Every APA-style inline citation in the PDF whose author/year
     matches another PDF already in the library, as the same {page, rect,
     type, ...} shape extract_links() produces so the frontend can overlay
-    and act on both kinds through one shared code path."""
+    and act on both kinds through one shared code path. Matching runs on
+    every call (the library changes), the page walk only once per file
+    version."""
     index = build_citation_index(manifest, exclude_hash)
     if not index:
         return []
-    doc = fitz.open(pdf_path)
-    try:
-        links = []
-        for page_index in range(len(doc)):
-            full_text, spans = _page_words_with_offsets(doc[page_index])
-            for start, end, surname, year in find_citation_spans(full_text):
-                targets = index.get((surname.lower(), year))
-                if not targets:
-                    continue
-                target_hash, target_filename = targets[0]
-                for rect in _rects_for_span(spans, start, end):
-                    links.append({
-                        "page": page_index + 1,
-                        "rect": rect,
-                        "type": "citation",
-                        "target_hash": target_hash,
-                        "target_filename": target_filename,
-                        "citation_text": full_text[start:end],
-                    })
-        return links
-    finally:
-        doc.close()
+    links = []
+    for page, surname, year, text, rects in _citation_spans_in_pdf(pdf_path):
+        targets = index.get((surname, year))
+        if not targets:
+            continue
+        target_hash, target_filename = targets[0]
+        for rect in rects:
+            links.append({
+                "page": page,
+                "rect": rect,
+                "type": "citation",
+                "target_hash": target_hash,
+                "target_filename": target_filename,
+                "citation_text": text,
+            })
+    return links
 
 
 def extract_citation_keys(pdf_path: Path) -> list:
@@ -1854,9 +1917,8 @@ def api_library():
 @app.get("/api/library/counts")
 def api_library_counts():
     """Highlight/comment tallies for every document in the library, for
-    the home-page Library tab's cards - computed fresh each call rather
-    than cached, since it's just a count (no text extraction) and stays
-    fast even across a large library."""
+    the home-page Library tab's cards. Each file's count is kept until the
+    file changes (counting all of them took ~0.5 s on every call)."""
     if get_data_dir() is None:
         return {"counts": {}}
     data_dir = get_data_dir()
@@ -1864,7 +1926,8 @@ def api_library_counts():
     counts = {}
     for h, entry in manifest.items():
         try:
-            counts[h] = count_annotations(library_path_for(data_dir, entry))
+            path = library_path_for(data_dir, entry)
+            counts[h] = dict(cached_for_file("annotation-counts", path, lambda: count_annotations(path)))
             # a highlight across a page break is one highlight, not one per page
             counts[h]["highlights"] = max(0, counts[h]["highlights"] - len(grouped_extra_parts(entry)))
         except Exception:
@@ -1902,12 +1965,19 @@ async def api_open(file: UploadFile = File(...)):
     if get_data_dir() is None:
         return JSONResponse({"ok": False, "error": "data_dir not configured"}, status_code=400)
     data = await file.read()
-    try:  # check it's a readable PDF before anything is copied into the library
-        fitz.open(stream=data, filetype="pdf").close()
-    except Exception:
+
+    def readable():
+        try:
+            fitz.open(stream=data, filetype="pdf").close()
+            return True
+        except Exception:
+            return False
+    # PyMuPDF and the metadata lookups online run in a thread, so the rest
+    # of the app keeps answering while a PDF is being added
+    if not await asyncio.to_thread(readable):  # before anything is copied into the library
         return JSONResponse({"ok": False, "error": "This file isn't a readable PDF (it may be damaged or not really a PDF)."},
                             status_code=400)
-    file_hash = import_pdf_bytes(data, file.filename or "untitled.pdf", original_path=None)
+    file_hash = await asyncio.to_thread(import_pdf_bytes, data, file.filename or "untitled.pdf", None)
     CURRENT_HASH = file_hash
     return {"ok": True, "hash": file_hash, "filename": file.filename}
 
@@ -2557,7 +2627,8 @@ def api_links(hash: str = None):
         return JSONResponse({"links": []})
     library_path = library_path_for(data_dir, entry)
     try:
-        links = extract_links(library_path)
+        # copies: the cached list itself must not grow
+        links = list(cached_for_file("links", library_path, lambda: extract_links(library_path)))
         links += extract_citation_links(library_path, manifest, file_hash)
     except Exception as e:
         return JSONResponse({"links": [], "error": str(e)}, status_code=500)
@@ -2718,6 +2789,13 @@ def api_graph_cited_by():
                 results = resp.json().get("results", [])
             except Exception:
                 continue
+            # what OpenAlex doesn't return is remembered too, so it isn't
+            # asked again on every call until the entry is stale: with the
+            # number it had before, if any, else n: None
+            for key in chunk:
+                prev = cache.get(wanted[key]) or {}
+                cache[wanted[key]] = {"n": prev.get("n"), "t": now.isoformat()}
+            dirty = True
             for work in results:
                 if field == "openalex":
                     key = (work.get("id") or "").rsplit("/", 1)[-1]
@@ -2726,13 +2804,12 @@ def api_graph_cited_by():
                 h = wanted.get(key)
                 if h:
                     cache[h] = {"n": int(work.get("cited_by_count") or 0), "t": now.isoformat()}
-                    dirty = True
     if dirty:
         try:
             cache_path.write_text(json.dumps(cache))
         except Exception:
             pass
-    return {"counts": {h: v["n"] for h, v in cache.items() if h in manifest}}
+    return {"counts": {h: v["n"] for h, v in cache.items() if h in manifest and v.get("n") is not None}}
 
 
 # ---------- citations of a document: what it cites, and who cites it ----------
@@ -3571,7 +3648,8 @@ def api_library_notes():
 
 
 @app.post("/api/notes/highlight")
-async def api_add_highlight(payload: dict):
+@one_pdf_edit_at_a_time
+def api_add_highlight(payload: dict):
     data_dir = get_data_dir()
     payload = payload or {}
     # Explicit hash from the caller, not just CURRENT_HASH: the PDF tab
@@ -3644,7 +3722,8 @@ def _save_resolved_entry(data_dir: Path, payload: dict, entry: dict):
 
 
 @app.post("/api/notes/delete")
-async def api_delete_highlight(payload: dict):
+@one_pdf_edit_at_a_time
+def api_delete_highlight(payload: dict):
     payload = payload or {}
     data_dir, entry = _resolve_doc_entry(payload)
     if data_dir is None:
@@ -3677,7 +3756,8 @@ async def api_delete_highlight(payload: dict):
 
 
 @app.post("/api/notes/recolor")
-async def api_recolor_highlight(payload: dict):
+@one_pdf_edit_at_a_time
+def api_recolor_highlight(payload: dict):
     payload = payload or {}
     data_dir, entry = _resolve_doc_entry(payload)
     if data_dir is None:
@@ -3701,7 +3781,8 @@ async def api_recolor_highlight(payload: dict):
 
 
 @app.post("/api/notes/recolor-all")
-async def api_recolor_all(payload: dict):
+@one_pdf_edit_at_a_time
+def api_recolor_all(payload: dict):
     payload = payload or {}
     data_dir, entry = _resolve_doc_entry(payload)
     if data_dir is None:
@@ -3723,7 +3804,8 @@ async def api_recolor_all(payload: dict):
 
 
 @app.post("/api/notes/comment")
-async def api_set_comment(payload: dict):
+@one_pdf_edit_at_a_time
+def api_set_comment(payload: dict):
     payload = payload or {}
     data_dir, entry = _resolve_doc_entry(payload)
     if data_dir is None:
@@ -3780,7 +3862,7 @@ async def api_set_note_tags(payload: dict):
 
 
 @app.post("/api/notes/context")
-async def api_notes_context(payload: dict):
+def api_notes_context(payload: dict):
     data_dir = get_data_dir()
     if data_dir is None:
         return JSONResponse({"error": "no document open"}, status_code=400)
@@ -3829,12 +3911,13 @@ def api_get_candidates():
 
 
 @app.post("/api/metadata/candidates/refresh")
-async def api_refresh_candidates(payload: dict):
+def api_refresh_candidates(payload: dict):
     data_dir = get_data_dir()
-    if data_dir is None or CURRENT_HASH is None:
+    file_hash = CURRENT_HASH  # it can change while the search runs
+    if data_dir is None or file_hash is None:
         return JSONResponse({"ok": False, "error": "no document open"}, status_code=400)
     manifest = load_manifest(data_dir)
-    entry = manifest.get(CURRENT_HASH)
+    entry = manifest.get(file_hash)
     if entry is None:
         return JSONResponse({"ok": False, "error": "unknown document"}, status_code=404)
     library_path = library_path_for(data_dir, entry)
@@ -3863,9 +3946,13 @@ async def api_refresh_candidates(payload: dict):
         pass
 
     results = staged_metadata_search(doi=doi, isbn=isbn, titles=titles, authors_text=authors)
-    entry["metadata_candidates"] = results
-    manifest[CURRENT_HASH] = entry
-    save_manifest(data_dir, manifest)
+    # The search took a while and other requests ran meanwhile: save into
+    # the manifest as it is now, not the copy read before the search.
+    with _pdf_edit_lock:
+        manifest = load_manifest(data_dir)
+        if file_hash in manifest:
+            manifest[file_hash]["metadata_candidates"] = results
+            save_manifest(data_dir, manifest)
     return {"ok": True, "candidates": results}
 
 
@@ -3994,7 +4081,7 @@ async def api_metadata_ai(payload: dict):
         return JSONResponse({"ok": False, "kind": "not_installed",
                              "error": f"Claude CLI not found. Install it with: {CLAUDE_INSTALL_CMD}"}, status_code=400)
     try:
-        text = _pdf_text_for_metadata(library_path_for(data_dir, entry))
+        text = await asyncio.to_thread(_pdf_text_for_metadata, library_path_for(data_dir, entry))
     except Exception as e:
         return JSONResponse({"ok": False, "error": f"Could not read this PDF: {e}"}, status_code=400)
     if len(re.sub(r"\s", "", text)) < 200:
@@ -4175,7 +4262,7 @@ async def api_chat(payload: dict):
         if entry is None:
             return JSONResponse({"ok": False, "error": "unknown document"}, status_code=404)
         try:
-            parts = article_context_parts(data_dir, file_hash, entry)
+            parts = await asyncio.to_thread(article_context_parts, data_dir, file_hash, entry)
         except ValueError as e:
             return JSONResponse({"ok": False, "kind": "no_text", "error": str(e)}, status_code=400)
     else:

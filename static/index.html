@@ -59,7 +59,8 @@
   header h1 { font-size: calc(14px * var(--ui-scale)); margin: 0; opacity: 0.85; font-weight: 500; align-self: center; }
   /* Library / All annotations / Graph: full-height, text centred, underline on the bottom edge */
   #headerHomeTabs { align-items: stretch; margin-left: 20px; }
-  #headerHomeTabs .doc-tab { display: flex; align-items: center; padding: 2px 4px 0; }
+  #headerHomeTabs .doc-tab { display: flex; align-items: center; padding: 2px 4px 0; white-space: nowrap; }
+  #headerHomeTabs { flex: none; }
   /* Open documents: file-like tabs after a divider, the active one joined to
      the document bar below it. */
   .open-doc-tabs {
@@ -337,7 +338,7 @@
   .libhome-drop { min-height: 160px; border-radius: 8px; }
   .libhome-drop.drag-over { background: color-mix(in srgb, var(--accent) 6%, transparent); outline: 1px dashed var(--accent); outline-offset: 2px; }
   .libbrowse-toolbar { display: flex; flex-direction: row; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 10px 12px; margin-bottom: 10px; }
-  .libbrowse-toolbar .libbrowse-search { flex: 1; min-width: 220px; width: auto; margin-bottom: 0; }
+  .libbrowse-toolbar .libbrowse-search { flex: 1; min-width: 140px; width: auto; margin-bottom: 0; }
   .libbrowse-sortrow { display: flex; align-items: center; gap: 10px; font-size: calc(12px * var(--ui-scale)); flex-shrink: 0; }
   .libbrowse-sortrow label { opacity: 0.6; display: flex; align-items: center; gap: 6px; }
   .libbrowse-select {
@@ -376,27 +377,54 @@
   .libbrowse-thumb-tags { flex-wrap: wrap; margin-top: 5px; }
   .libbrowse-thumb-tags:empty { display: none; }
 
-  /* Compact one-line view of a document */
-  .libbrowse-row {
-    display: flex; align-items: center; gap: 10px; padding: 5px 10px; margin: 1px 0;
-    border-bottom: 1px solid var(--border); border-radius: 4px; cursor: pointer; font-size: calc(13px * var(--ui-scale)); white-space: nowrap;
+  /* Compact view: a table - every row (and the header) uses the same
+     columns, so values can be compared down the page. Narrow windows drop
+     the Pages and Comments columns (container query below). */
+  .libtable {
+    container-type: inline-size;
+    --libtable-cols: 5.4em minmax(140px, 3fr) minmax(90px, 1.6fr) 3.4em 3.8em 4.2em 6.6em 6.2em 1.8em minmax(50px, 1fr) 26px;
   }
+  .libbrowse-row, .libtable-head {
+    display: grid; grid-template-columns: var(--libtable-cols); align-items: center; column-gap: 10px;
+    padding: 5px 10px; font-size: calc(13px * var(--ui-scale)); white-space: nowrap;
+  }
+  /* the header keeps the rows' font size, so the em-sized columns match;
+     only its labels are smaller */
+  .libtable-head { position: sticky; top: 0; z-index: 2; background: var(--bg); border-bottom: 1px solid var(--border); }
+  .libtable-head > span {
+    overflow: hidden; text-overflow: ellipsis;
+    font-size: calc(10.5px * var(--ui-scale)); font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted);
+  }
+  .libtable-head [data-sort] { cursor: pointer; user-select: none; }
+  .libtable-head [data-sort]:hover { color: var(--text); }
+  .libtable-head .sorted { color: var(--text); }
+  .libtable-head .sorted::after { content: " ↑"; }
+  .libtable-head .sorted.desc::after { content: " ↓"; }
+  .libbrowse-row { margin: 1px 0; border-bottom: 1px solid var(--border); border-radius: 4px; cursor: pointer; }
   .libbrowse-row:hover { background: var(--hover); }
   .libbrowse-row.dragging { opacity: 0.4; }
-  .libbrowse-row-type { font-size: calc(10px * var(--ui-scale)); text-transform: uppercase; letter-spacing: 0.04em; color: var(--accent); flex-shrink: 0; }
-  .libbrowse-row-title { font-weight: 600; flex: 0 1 auto; min-width: 60px; overflow: hidden; text-overflow: ellipsis; }
-  .libbrowse-row-meta { flex: 1 1 0; min-width: 0; display: flex; overflow: hidden; font-size: calc(12px * var(--ui-scale)); opacity: 0.6; }
+  .libbrowse-row > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .libtable .num { text-align: right; font-variant-numeric: tabular-nums; }
+  .libbrowse-row .num { font-size: calc(12px * var(--ui-scale)); color: var(--muted); }
+  .libbrowse-row .c-hl, .libbrowse-row .c-cm { color: var(--accent); }
+  .libbrowse-row-type { font-size: calc(10px * var(--ui-scale)); text-transform: uppercase; letter-spacing: 0.04em; color: var(--accent); }
+  .libbrowse-row-title { font-weight: 600; }
+  .libbrowse-row .c-authors { font-size: calc(12px * var(--ui-scale)); color: var(--muted); }
+  .libbrowse-row .c-notes { display: flex; justify-content: center; }
+  .libtable-head .c-notes { text-align: center; }
+  @container (max-width: 720px) {
+    .libbrowse-row, .libtable-head { --libtable-cols: 5.4em minmax(110px, 3fr) minmax(70px, 1.4fr) 3.4em 4.2em 6.6em 1.8em minmax(40px, 1fr) 26px; }
+    .libtable .c-pages, .libtable .c-cm { display: none; }
+  }
   .row-meta-first { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .row-meta-rest { flex: 0 1000 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: pre; }
   .row-meta-tail { flex: none; white-space: pre; }
-  .libbrowse-row .row-meta-first { flex: 0 0 auto; max-width: 16em; }
   .libbrowse-thumb-sub .row-meta-first { flex: 0 1 auto; }
-  .libbrowse-row-counts { flex-shrink: 0; font-size: calc(11px * var(--ui-scale)); color: var(--accent); opacity: 0.75; }
   .libbrowse-cited { font-weight: 400; color: var(--muted); }
   .libbrowse-cited small { font-size: 0.75em; }
-  .libbrowse-row-tags { display: flex; gap: 4px; flex-shrink: 0; }
+  .libbrowse-row-tags { display: flex; gap: 4px; min-width: 0; overflow: hidden; }
   .libbrowse-row-tags .note-tag-pill { font-size: calc(10px * var(--ui-scale)); padding: 1px 7px; }
-  .libbrowse-row-btns { display: flex; gap: 2px; flex-shrink: 0; opacity: 0; }
+  .libbrowse-row-btns { display: flex; justify-content: flex-end; gap: 2px; opacity: 0; }
   .libbrowse-row:hover .libbrowse-row-btns { opacity: 1; }
   /* On the home Library tab the main window already shows the whole folder
      tree, so the left panel (and its show-arrow) are hidden there. */
@@ -912,7 +940,9 @@
   .libnav-section button:hover { color: var(--text); background: var(--hover); }
   .libnav-section button.off { opacity: 0.45; }
   body.lib-writing #homeLibTagChips, body.lib-writing #homeViewSelect, body.lib-writing #homeNewFolderBtn,
-  body.lib-writing #homeNewFileBtn, body.lib-writing #homeLibSortDir, body.lib-writing label:has(> #homeLibSort) { display: none !important; }
+  body.lib-writing #homeNewFileBtn, body.lib-writing .libbrowse-sortrow { display: none !important; }
+  #homeNewDocBtn { display: none; }
+  body.lib-writing #homeNewDocBtn { display: inline-flex; align-items: center; }
   body.lib-archive #homeNewFolderBtn, body.lib-archive #homeNewFileBtn { display: none !important; }
   /* Archive view */
   .archive-section { font-size: calc(11px * var(--ui-scale)); text-transform: uppercase; letter-spacing: 0.06em; color: var(--faint); margin: 14px 0 6px; }
@@ -1435,14 +1465,15 @@
   :root[data-style="modern"] #homeLibSortDir:hover { background: var(--hover); }
   :root[data-style="modern"] #homeLibSortDir .sortdir-label { display: none; }
   :root[data-style="modern"] .libbrowse-toolbar .libbrowse-search { height: 36px; box-shadow: var(--shadow-sm); }
-  :root[data-style="modern"] #homeNewFolderBtn, :root[data-style="modern"] #homeNewFileBtn {
-    height: 36px; padding: 0 14px; opacity: 1; font-size: calc(13px * var(--ui-scale)); font-weight: 600;
+  /* the toolbar's action buttons: + Folder plain, + File / + Document filled */
+  :root[data-style="modern"] .action-btn {
+    height: 36px; padding: 0 14px; opacity: 1; font-size: calc(13px * var(--ui-scale)); font-weight: 600; white-space: nowrap;
+    background: var(--raised); border: 1px solid var(--border); box-shadow: var(--shadow-sm);
   }
-  :root[data-style="modern"] #homeNewFolderBtn { background: var(--raised); border: 1px solid var(--border); box-shadow: var(--shadow-sm); }
-  :root[data-style="modern"] #homeNewFolderBtn:hover { background: var(--hover); }
-  :root[data-style="modern"] #homeNewFileBtn { background: var(--accent); color: #fff; box-shadow: var(--shadow-sm); }
-  :root[data-style="modern"][data-theme="dark"] #homeNewFileBtn { color: #0e0e11; }
-  :root[data-style="modern"] #homeNewFileBtn:hover { filter: brightness(1.08); }
+  :root[data-style="modern"] .action-btn:hover { background: var(--hover); }
+  :root[data-style="modern"] .action-btn.primary { background: var(--accent); border-color: transparent; color: #fff; }
+  :root[data-style="modern"][data-theme="dark"] .action-btn.primary { color: #0e0e11; }
+  :root[data-style="modern"] .action-btn.primary:hover { background: var(--accent); filter: brightness(1.08); }
   :root[data-style="modern"] body.reading-paper .reading-page, :root[data-style="modern"] .rn-sheet { border-radius: 4px; }
 </style>
 <!--SAVED_SETTINGS-->
@@ -1737,6 +1768,9 @@ addEventListener("pagehide", function () { flushSettings(true); });
                 <option value="added">Date added</option>
                 <option value="opened">Last opened</option>
                 <option value="citedby">Citations (worldwide)</option>
+                <option value="pages">Pages</option>
+                <option value="highlights">Highlights</option>
+                <option value="comments">Comments</option>
               </select>
             </label>
             <button id="homeLibSortDir" class="lib-new-folder-btn" title="Reverse the sort order"></button>
@@ -1747,8 +1781,9 @@ addEventListener("pagehide", function () { flushSettings(true); });
             <option value="compact">Compact</option>
             <option value="thumbs">Thumbnails</option>
           </select>
-          <button id="homeNewFolderBtn" class="lib-new-folder-btn" title="New folder">+ Folder</button>
-          <button id="homeNewFileBtn" class="lib-new-folder-btn" title="Load a PDF file">+ File</button>
+          <button id="homeNewFolderBtn" class="lib-new-folder-btn action-btn" title="New folder">+ Folder</button>
+          <button id="homeNewFileBtn" class="lib-new-folder-btn action-btn primary" title="Load a PDF file">+ File</button>
+          <button id="homeNewDocBtn" class="lib-new-folder-btn action-btn primary" title="New document">+ Document</button>
         </div>
         <div id="homeLibTagChips" class="notes-filter"></div>
         <div id="libFolderHeader" class="libhome-header"></div>
@@ -8471,7 +8506,7 @@ let libSearchQuery = "";            // not remembered between sessions
 let libSelectedTags = null;         // null = all PDFs; otherwise a Set (a PDF matches if it has ANY of them)
 let libAbstracts = {};              // hash -> detected abstract, loaded on first search
 let libAbstractsLoading = false;
-const LIB_SORT_DEFAULT_DESC = { year: true, added: true, opened: true, citedby: true };
+const LIB_SORT_DEFAULT_DESC = { year: true, added: true, opened: true, citedby: true, pages: true, highlights: true, comments: true };
 let libSort = { key: "title", desc: false };
 try {
   const saved = JSON.parse(lsGet("chartae-library-sort") || "null");
@@ -8662,16 +8697,11 @@ function relativeDate(iso) {
 
 // "My documents": the list of writings, newest edit first.
 function renderWritingList(drop) {
-  const bar = document.createElement("div");
-  bar.className = "writing-list-bar";
-  bar.innerHTML = `<button class="lib-new-folder-btn">+ New document</button>`;
-  bar.querySelector("button").addEventListener("click", newWriting);
-  drop.appendChild(bar);
   const items = writingShownItems();
   if (!items.length) {
     const empty = document.createElement("div");
     empty.className = "libbrowse-empty";
-    empty.textContent = libSearchQuery ? "No matching documents." : "No documents yet. Use + New document to start one - it's written in Markdown, like reading notes.";
+    empty.textContent = libSearchQuery ? "No matching documents." : "No documents yet. Use + Document to start one - it's written in Markdown, like reading notes.";
     drop.appendChild(empty);
     return;
   }
@@ -8768,6 +8798,7 @@ function libSortValue(item, key) {
     case "added": return item.added_at || null;
     case "opened": return item.last_opened || null;
     case "citedby": { const n = citedByCache && citedByCache[item.hash]; return n == null ? null : n; }
+    case "pages": case "highlights": case "comments": return (libraryCountsCache[item.hash] || {})[key] || null;
   }
   return null;
 }
@@ -8956,6 +8987,13 @@ function renderLibraryBrowserTree() {
     grid.className = "libbrowse-thumb-grid";
     items.forEach(item => grid.appendChild(renderLibraryThumb(item)));
     drop.appendChild(grid);
+  } else if (libraryView === "compact" && items.length) {
+    const table = document.createElement("div");
+    table.className = "libtable";
+    table.setAttribute("role", "table");
+    table.appendChild(renderLibTableHeader());
+    items.forEach(item => table.appendChild(renderLibraryCompactRow(item, 0)));
+    drop.appendChild(table);
   } else {
     items.forEach(item => drop.appendChild(renderLibraryCard(item, 0)));
   }
@@ -9300,41 +9338,59 @@ function wireCopyRefButton(el, meta) {
   if (btn) btn.addEventListener("click", (e) => { e.stopPropagation(); copyToClipboard(meta.apa, btn); });
 }
 
+// The Compact view's columns: [class, header label, sort key or null, tooltip]
+const LIB_TABLE_COLS = [
+  ["libbrowse-row-type", "Type", "type"],
+  ["libbrowse-row-title", "Title", "title"],
+  ["c-authors", "Authors", "author"],
+  ["c-year num", "Year", "year"],
+  ["c-pages num", "Pages", "pages"],
+  ["c-cited num", "Cited", "citedby", "Citations worldwide (OpenAlex)"],
+  ["c-hl num", "Highlights", "highlights"],
+  ["c-cm num", "Comments", "comments"],
+  ["c-notes", "", null, "Has reading notes"],
+  ["libbrowse-row-tags", "Tags", "tags"],
+  ["", "", null],
+];
+function renderLibTableHeader() {
+  const head = document.createElement("div");
+  head.className = "libtable-head";
+  head.setAttribute("role", "row");
+  head.innerHTML = LIB_TABLE_COLS.map(([cls, label, key, tip]) => {
+    const sorted = key && key === libSort.key ? ` sorted${libSort.desc ? " desc" : ""}` : "";
+    const title = key ? `${tip || label} - click to sort` : (tip || "");
+    return `<span class="${cls.replace("libbrowse-row-", "c-")}${sorted}" role="columnheader"${key ? ` data-sort="${key}"` : ""}${title ? ` title="${escapeHtml(title)}"` : ""}>${escapeHtml(label)}</span>`;
+  }).join("");
+  head.querySelectorAll("[data-sort]").forEach(el => el.addEventListener("click", () => {
+    const key = el.dataset.sort;
+    libSort = key === libSort.key ? { key, desc: !libSort.desc } : { key, desc: !!LIB_SORT_DEFAULT_DESC[key] };
+    saveLibSort(); updateLibSortControls(); renderLibraryBrowserTree();
+  }));
+  return head;
+}
+
 function renderLibraryCompactRow(item, depth) {
   const meta = item.metadata || {};
   const row = document.createElement("div");
   row.className = "libbrowse-row";
+  row.setAttribute("role", "row");
   row.draggable = true;
   const title = meta.title || item.filename;
-  const typeLabel = libraryTypeLabel(meta.type);
   const authors = (meta.authors || []).join(", ");
-  const counts = libraryCountsCache[item.hash];
-  const countsLine = counts
-    ? [
-        counts.highlights ? `${counts.highlights} highlight${counts.highlights === 1 ? "" : "s"}` : null,
-        counts.comments ? `${counts.comments} comment${counts.comments === 1 ? "" : "s"}` : null,
-      ].filter(Boolean).join(" · ")
-    : "";
-  // The first author always stays in view: the meta part keeps room for it
-  // (the title gets the ellipsis instead), and the rest is cut after it.
-  // The year (and page count) never gets cut either: they sit after the authors.
-  const firstAuthor = (meta.authors || [])[0] || "";
-  const restAuthors = authors.slice(firstAuthor.length);
-  const tail = [meta.year, pagesText(item.hash)].filter(Boolean).join(" · ");
-  const tailText = tail ? (authors ? " · " : "") + tail : "";
-  const metaHtml = `${firstAuthor ? `<span class="row-meta-first">${escapeHtml(firstAuthor)}</span>` : ""}`
-    + `<span class="row-meta-rest">${escapeHtml(restAuthors)}</span>`
-    + (tailText ? `<span class="row-meta-tail">${escapeHtml(tailText)}</span>` : "");
-  const metaMinWidth = `calc(min(16em, ${(firstAuthor.length * 0.62 + 0.5).toFixed(1)}em) + ${(tailText.length * 0.6).toFixed(1)}em)`;
-  const citedLine = citedByHtml(item.hash);
+  const counts = libraryCountsCache[item.hash] || {};
+  const cited = citedByCache && citedByCache[item.hash];
+  const num = n => n ? n.toLocaleString() : "";
   row.title = [title, authors, formatLibraryCardSubtitle(meta)].filter(Boolean).join("\n");
   row.innerHTML = `
-    ${DOC_ICON}
-    ${typeLabel ? `<span class="libbrowse-row-type">${escapeHtml(typeLabel)}</span>` : ""}
-    <span class="libbrowse-row-title">${escapeHtml(title)}${citedLine}</span>
-    <span class="libbrowse-row-meta" style="min-width:${metaMinWidth}">${metaHtml}</span>
-    ${notesBadgeHtml(item)}
-    ${countsLine ? `<span class="libbrowse-row-counts">${escapeHtml(countsLine)}</span>` : ""}
+    <span class="libbrowse-row-type">${escapeHtml(libraryTypeLabel(meta.type) || "")}</span>
+    <span class="libbrowse-row-title">${escapeHtml(title)}</span>
+    <span class="c-authors">${escapeHtml(authors)}</span>
+    <span class="c-year num">${escapeHtml(String(meta.year || ""))}</span>
+    <span class="c-pages num">${num(counts.pages)}</span>
+    <span class="c-cited num">${cited == null ? "" : cited.toLocaleString()}</span>
+    <span class="c-hl num">${num(counts.highlights)}</span>
+    <span class="c-cm num">${num(counts.comments)}</span>
+    <span class="c-notes">${notesBadgeHtml(item, true)}</span>
     <span class="libbrowse-row-tags">${renderDocTagsRow(item.doc_tags)}</span>
     <span class="libbrowse-row-btns">
       ${copyRefButtonHtml(meta)}
@@ -9544,12 +9600,25 @@ async function openCurrentDoc() {
   closePdfDoc();
   switchDocTab(docSubTabs[currentHash] || "notes"); // the tab this document was last on
   askSyncScope();
-  await loadMetadata();
-  loadAbstract(); // independent of the notes load below; runs in the background
+  loadAbstract(); // independent of the rest; runs in the background
   loadReadingNotes(); // same - the textarea doesn't block the rest of the page
-  await loadAndRenderNotes();
-  await refreshLibrary();
+  await Promise.all([loadMetadata(), loadAndRenderNotes()]);
+  // The whole library (~1 MB) is only fetched again when this PDF is new to
+  // it; otherwise just its "last opened" changed, which /api/select saved.
+  if (!libraryItemsAll.some(i => i.hash === currentHash)) await refreshLibrary();
+  else markOpenedLocally(currentHash);
   refsDocChanged();
+}
+// The server's local-time ISO format, so it sorts with the dates it sent.
+function localIsoNow() {
+  const d = new Date(), p = (n, w = 2) => String(n).padStart(w, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}.${p(d.getMilliseconds(), 3)}000`;
+}
+function markOpenedLocally(hash) {
+  const item = libraryItemsAll.find(i => i.hash === hash);
+  if (item) item.last_opened = localIsoNow();
+  renderLibraryList();
+  if (isHomeLibraryTabVisible()) renderLibraryBrowser();
 }
 
 // ---- Manage tags (header # button): change a tag's color, or rename it
