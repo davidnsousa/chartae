@@ -2155,12 +2155,15 @@ function citationSurname(nameGroup) {
 
 function findCitationSpans(text) {
   const spans = [];
-  CITATION_PATTERNS.forEach(pattern => {
+  CITATION_PATTERNS.forEach((pattern, i) => {
+    // the narrative form, "Hoban (2002)", opened its parenthesis, so it
+    // closes it too; the others end at the year
+    const narrative = i === 2;
     pattern.lastIndex = 0;
     let m;
     while ((m = pattern.exec(text)) !== null) {
       const surname = citationSurname(m[1]);
-      if (surname) spans.push([m.index, m.indices[2][1], surname, m[2].slice(0, 4)]);
+      if (surname) spans.push([m.index, narrative ? m.index + m[0].length : m.indices[2][1], surname, m[2].slice(0, 4)]);
       if (m[0].length === 0) pattern.lastIndex++;
     }
   });

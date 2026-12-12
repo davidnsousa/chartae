@@ -1118,15 +1118,18 @@ def _citation_surname(name_group: str) -> str:
 def find_citation_spans(text: str) -> list:
     """Every (start, end, surname, year) citation-like span in `text`.
     `end` covers through the year only, not any trailing page number or
-    closing punctuation. Overlapping matches across the three patterns
-    are de-duplicated, keeping the earliest (and, on a tie, longest)."""
+    closing punctuation - except in the narrative form, "Hoban (2002)",
+    whose span opened the parenthesis and so closes it too. Overlapping
+    matches across the three patterns are de-duplicated, keeping the
+    earliest (and, on a tie, longest)."""
     spans = []
-    for pattern in _CITATION_PATTERNS:
+    for i, pattern in enumerate(_CITATION_PATTERNS):
+        narrative = i == 2
         for m in pattern.finditer(text):
             surname = _citation_surname(m.group(1))
             if not surname:
                 continue
-            spans.append((m.start(), m.end(2), surname, m.group(2)[:4]))
+            spans.append((m.start(), m.end() if narrative else m.end(2), surname, m.group(2)[:4]))
     spans.sort(key=lambda s: (s[0], -(s[1] - s[0])))
     kept = []
     last_end = -1
