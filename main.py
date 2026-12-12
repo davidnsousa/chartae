@@ -55,6 +55,9 @@ STATIC_DIR = Path(__file__).parent / "static"
 @asynccontextmanager
 async def lifespan(app):
     _schedule_stop(STARTUP_GRACE)  # stop if no tab ever connects (see /api/alive)
+    data_dir = get_data_dir()
+    if data_dir is not None:
+        threading.Thread(target=normalize_library_colors_once, args=(data_dir,), daemon=True).start()
     yield
 
 
@@ -713,6 +716,10 @@ def import_pdf_bytes(data: bytes, filename: str, original_path: Optional[str]) -
         initial_name = unique_library_filename(data_dir, sanitize_filename(filename))
         initial_path = data_dir / "library" / initial_name
         initial_path.write_bytes(data)
+        try:
+            normalize_annotation_colors(initial_path, backup=False)
+        except Exception as e:
+            print(f"chartae: could not normalize colors in {initial_name}: {e}", file=sys.stderr)
 
         candidates = find_metadata_candidates(initial_path)
 
@@ -1315,6 +1322,84 @@ def recolor_highlight(pdf_path: Path, page_num: int, xref: int, color_hex: str) 
         return note
     finally:
         doc.close()
+
+
+# Chartae's own annotation colors (the frontend's COMMON_COLORS, which also
+# covers HIGHLIGHT_COLORS). PDFs made in other apps use their own shades
+# (e.g. pure #ffff00 yellow); those are moved to the nearest of these.
+ANNOT_PALETTE = ["#f38ba8", "#fab387", "#f9e2af", "#a6e3a1", "#89b4fa", "#cba6f7", "#f5c2e7", "#a0a0b8"]
+ANNOT_GREY = "#a0a0b8"
+NORMALIZE_TYPES = MARKUP_TYPES | {"Text"}
+
+
+def nearest_palette_color(hex_color: str) -> str:
+    """The Chartae color closest in hue to hex_color; washed-out or very
+    dark colors (no clear hue) go to grey."""
+    r, g, b = _hex_to_rgb01(hex_color)
+    h, s, v = colorsys.rgb_to_hsv(r, g, b)
+    if s < 0.12 or v < 0.2:
+        return ANNOT_GREY
+    best, best_d = ANNOT_GREY, 9.0
+    for c in ANNOT_PALETTE:
+        if c == ANNOT_GREY:
+            continue
+        ph = colorsys.rgb_to_hsv(*_hex_to_rgb01(c))[0]
+        d = abs(h - ph)
+        d = min(d, 1 - d)
+        if d < best_d:
+            best, best_d = c, d
+    return best
+
+
+def normalize_annotation_colors(pdf_path: Path, backup: bool = True) -> int:
+    """Recolor every highlight/underline/sticky note whose color isn't one
+    of Chartae's own to the nearest one (see nearest_palette_color). Saves
+    incrementally, after copying the file to <name>.pdf.bak if anything
+    changes. Returns how many annotations changed."""
+    palette = set(ANNOT_PALETTE)
+    doc = fitz.open(pdf_path)
+    try:
+        hits = {}
+        for page_index in range(len(doc)):
+            for annot in (doc[page_index].annots() or []):
+                if annot.type[1] not in NORMALIZE_TYPES:
+                    continue
+                colors = annot.colors or {}
+                hexc = _rgb_to_hex(colors.get("stroke")) or _rgb_to_hex(colors.get("fill"))
+                if hexc and hexc.lower() not in palette:
+                    hits.setdefault(page_index, {})[annot.xref] = nearest_palette_color(hexc)
+        if not hits:
+            return 0
+        if backup:
+            shutil.copy2(pdf_path, str(pdf_path) + ".bak")
+        changed = 0
+        for page_index, xrefs in hits.items():
+            for annot in (doc[page_index].annots() or []):
+                target = xrefs.get(annot.xref)
+                if target:
+                    annot.set_colors(stroke=_hex_to_rgb01(target))
+                    annot.update()
+                    changed += 1
+        doc.saveIncr()
+        return changed
+    finally:
+        doc.close()
+
+
+def normalize_library_colors_once(data_dir: Path):
+    """One-time pass over PDFs imported before colors were normalized on
+    import. A marker file in data_dir records that it has run."""
+    marker = data_dir / ".annot_colors_normalized"
+    if marker.exists():
+        return
+    for entry in load_manifest(data_dir).values():
+        path = library_path_for(data_dir, entry)
+        try:
+            if path.exists():
+                normalize_annotation_colors(path)
+        except Exception as e:
+            print(f"chartae: could not normalize colors in {path.name}: {e}", file=sys.stderr)
+    marker.write_text(datetime.datetime.now().isoformat())
 
 
 def recolor_all_highlights(pdf_path: Path, from_colors: list, to_color: str) -> int:
