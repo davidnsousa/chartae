@@ -284,7 +284,11 @@
   }
   body.home-library #libFolderPanel { display: flex; }
   body.home-library.lib-hidden #libFolderPanel { display: none; }
-  #libFolderNewBtn { margin-left: auto; font-size: calc(12px * var(--ui-scale)); }
+  #libFolderNewBtn { margin-left: auto; display: inline-flex; align-items: center; padding: 3px 4px; border-radius: 5px; }
+  #libFolderNewBtn:hover { background: var(--hover); }
+  /* the folder panel has its own "+ Folder": the toolbar's is only for when that panel is hidden */
+  body:not(.lib-hidden) #homeNewFolderBtn { display: none; }
+  #homeLibSortDir { display: inline-flex; align-items: center; gap: 4px; }
   #libFolderNav { flex: 1; min-height: 0; overflow-y: auto; padding-bottom: 12px; }
   .libnav-sep { height: 1px; background: var(--border); margin: 4px 0; }
   .libnav-row {
@@ -321,6 +325,8 @@
     background: color-mix(in srgb, var(--panel) 45%, transparent); color: var(--text); font: inherit; font-size: calc(12.5px * var(--ui-scale)); cursor: pointer;
   }
   .libhome-subfolder:hover { border-color: var(--accent); }
+  .libhome-subfolder-add { border-style: dashed; background: transparent; color: var(--muted); }
+  .libhome-subfolder-add:hover { color: var(--accent); }
   .libhome-subfolder.drag-over { background: var(--drag); border-color: var(--accent); }
   .libhome-subfolder .n { color: var(--faint); font-size: calc(11px * var(--ui-scale)); }
   .libhome-subfolder .libbrowse-folder-icon { width: 14px; height: 14px; }
@@ -360,8 +366,8 @@
     display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
   }
   .libbrowse-thumb-sub {
-    margin-top: 2px; font-size: calc(11px * var(--ui-scale)); color: var(--muted);
-    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    display: flex; margin-top: 2px; font-size: calc(11px * var(--ui-scale)); color: var(--muted);
+    overflow: hidden; white-space: nowrap;
   }
   .libbrowse-thumb-tags { flex-wrap: wrap; margin-top: 5px; }
   .libbrowse-thumb-tags:empty { display: none; }
@@ -375,7 +381,12 @@
   .libbrowse-row.dragging { opacity: 0.4; }
   .libbrowse-row-type { font-size: calc(10px * var(--ui-scale)); text-transform: uppercase; letter-spacing: 0.04em; color: var(--accent); flex-shrink: 0; }
   .libbrowse-row-title { font-weight: 600; flex: 0 1 auto; min-width: 60px; overflow: hidden; text-overflow: ellipsis; }
-  .libbrowse-row-meta { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: calc(12px * var(--ui-scale)); opacity: 0.6; }
+  .libbrowse-row-meta { flex: 1 1 0; min-width: 0; display: flex; overflow: hidden; font-size: calc(12px * var(--ui-scale)); opacity: 0.6; }
+  .row-meta-first { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .row-meta-rest { flex: 0 1000 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: pre; }
+  .row-meta-tail { flex: none; white-space: pre; }
+  .libbrowse-row .row-meta-first { flex: 0 0 auto; max-width: 16em; }
+  .libbrowse-thumb-sub .row-meta-first { flex: 0 1 auto; }
   .libbrowse-row-counts { flex-shrink: 0; font-size: calc(11px * var(--ui-scale)); color: var(--accent); opacity: 0.75; }
   .libbrowse-cited { font-weight: 400; color: var(--muted); }
   .libbrowse-cited small { font-size: 0.75em; }
@@ -450,7 +461,7 @@
   .meta-not-found { font-size: calc(12px * var(--ui-scale)); opacity: 0.55; margin-bottom: 12px; }
 
   .candidates-block { margin-bottom: 16px; }
-  #candidatesRefreshBtn { font-size: calc(12px * var(--ui-scale)); padding: 6px 12px; }
+  #candidatesRefreshBtn, #metaAiBtn { font-size: calc(12px * var(--ui-scale)); padding: 6px 12px; }
   .candidate-card {
     background: var(--bg); border: 1px solid var(--border); border-radius: 6px;
     padding: 10px 12px; margin-bottom: 8px; display: flex; align-items: center; justify-content: space-between; gap: 10px;
@@ -557,6 +568,14 @@
     font-size: calc(11px * var(--ui-scale)); padding: 3px 9px; border-radius: 2px; cursor: pointer; opacity: 0.45; font-family: inherit;
   }
   .filter-tag.active { opacity: 1; }
+  /* Tag colors are light pastels, chosen for the dark theme. On a light
+     background they're darkened (text, border and tint alike) wherever a tag
+     is drawn - pills on cards and annotations, filter chips, the tag editor -
+     and unselected filter chips are dimmed less, so they stay readable. */
+  :root[data-theme="light"] .note-tag-pill, :root[data-theme="light"] .filter-tag:not(.notes-filter),
+  :root[data-theme="light"] .tag-bubble-pill { filter: brightness(0.6) saturate(1.6); }
+  :root[data-theme="light"] .filter-tag:not(.active) { opacity: 0.75; }
+  :root[data-theme="light"] .modal input.tag-name { filter: brightness(0.6) saturate(1.6); background: transparent; }
   .filter-sep { width: 1px; align-self: stretch; background: var(--border); margin: 0 2px; }
   .notes-list { display: flex; flex-direction: column; gap: 4px; }
   .note-item { margin-bottom: 8px; }
@@ -816,7 +835,8 @@
   body.reading-paper .reading-page {
     width: 210mm; min-height: 297mm; box-sizing: border-box; margin: 0 auto 10mm; padding: 20mm 15mm;
     background-color: #fff; box-shadow: 0 1px 3px rgba(0,0,0,0.25), 0 6px 24px rgba(0,0,0,0.25);
-    background-image: repeating-linear-gradient(to bottom, transparent 0, transparent calc(297mm - 2px), #a4a4b4 calc(297mm - 2px), #a4a4b4 297mm);
+    /* page breaks: a faint hairline every 297 mm */
+    background-image: repeating-linear-gradient(to bottom, transparent 0, transparent calc(297mm - 1px), rgba(120,120,140,0.22) calc(297mm - 1px), rgba(120,120,140,0.22) 297mm);
     color-scheme: light;
     /* light palette inside the page, whatever the app theme */
     --bg: #ffffff; --panel: #f3f3f7; --border: #d4d4de; --text: #22222e;
@@ -1141,6 +1161,201 @@
   .comment-bubble-actions button { padding: 6px 12px; font-size: calc(12px * var(--ui-scale)); }
   .comment-bubble-actions .cb-delete { background: transparent; color: var(--danger); padding: 6px 4px; }
   .comment-bubble-actions .cb-delete:hover { background: var(--danger-bg); }
+
+  /* loading overlay (see withLoading) */
+  #loadingOverlay {
+    display: none; position: fixed; inset: 0; z-index: 1000; align-items: center; justify-content: center;
+    background: color-mix(in srgb, var(--bg) 35%, transparent); backdrop-filter: blur(6px);
+  }
+  body.busy #loadingOverlay { display: flex; animation: loading-in 0.18s ease 0.3s both; }
+  @keyframes loading-in { from { opacity: 0; } to { opacity: 1; } }
+  .loading-note {
+    display: flex; align-items: center; gap: 10px; padding: 12px 20px; border-radius: 12px;
+    background: var(--panel); border: 1px solid var(--border); color: var(--text);
+    font-size: calc(14px * var(--ui-scale)); box-shadow: 0 10px 40px rgba(0,0,0,0.3);
+  }
+  .loading-spinner {
+    width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--border); border-top-color: var(--accent);
+    animation: loading-spin 0.8s linear infinite;
+  }
+  @keyframes loading-spin { to { transform: rotate(360deg); } }
+
+  /* ===== Modern style (Settings -> Style). A layer over the classic look:
+     neutral greys, one indigo accent, softer borders, rounder corners, gentle
+     shadows, pill tabs and focus rings. Light and dark both; the classic
+     style is untouched when this is off. ===== */
+  :root[data-style="modern"] {
+    --bg: #0e0e11; --panel: #16161a; --border: #27272d; --text: #ececf0;
+    --accent: #8b93ff; --secondary: #c4a5ff; --danger: #f87171; --ok: #4ade80;
+    --btn: #232329; --btn-hover: #2d2d34; --hover: #1c1c21; --chip: #20202a;
+    --muted: #a1a1aa; --faint: #6b6b76; --danger-bg: #361b20; --danger-bg-hover: #44222a;
+    --drag: #23264a; --accent-bg: #1d2042; --ok-bg: #142b1d; --secondary-hover: #d8c4ff;
+    --raised: #1b1b20; --ring: rgba(139, 147, 255, 0.28);
+    --shadow-sm: 0 1px 2px rgba(0,0,0,0.35);
+    --shadow: 0 1px 2px rgba(0,0,0,0.3), 0 8px 24px rgba(0,0,0,0.35);
+    --shadow-lg: 0 2px 6px rgba(0,0,0,0.35), 0 24px 60px rgba(0,0,0,0.5);
+    --radius: 12px; --radius-sm: 8px;
+  }
+  :root[data-style="modern"][data-theme="light"] {
+    --bg: #f6f6f8; --panel: #ffffff; --border: #e5e5ea; --text: #17171c;
+    --accent: #4f46e5; --secondary: #7c3aed; --danger: #dc2626; --ok: #16a34a;
+    --btn: #efeff3; --btn-hover: #e4e4ea; --hover: #f1f1f5; --chip: #eceefb;
+    --muted: #5a5a66; --faint: #9a9aa6; --danger-bg: #fdecec; --danger-bg-hover: #fbdada;
+    --drag: #e2e5fd; --accent-bg: #ececff; --ok-bg: #e2f5e9; --secondary-hover: #5b21b6;
+    --raised: #ffffff; --ring: rgba(79, 70, 229, 0.22);
+    --shadow-sm: 0 1px 2px rgba(20,20,40,0.06);
+    --shadow: 0 1px 2px rgba(20,20,40,0.05), 0 6px 20px rgba(20,20,40,0.07);
+    --shadow-lg: 0 2px 6px rgba(20,20,40,0.08), 0 24px 60px rgba(20,20,40,0.16);
+  }
+  :root[data-style="modern"] body {
+    font-family: "Inter", "InterVariable", "SF Pro Text", "Segoe UI Variable", "Segoe UI", Roboto, "Liberation Sans", Arial, system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; letter-spacing: -0.003em;
+  }
+  :root[data-style="modern"] * { scrollbar-color: color-mix(in srgb, var(--muted) 35%, transparent) transparent; }
+  :root[data-style="modern"] ::-webkit-scrollbar-thumb { background-color: color-mix(in srgb, var(--muted) 30%, transparent); border-radius: 999px; }
+  :root[data-style="modern"] ::-webkit-scrollbar-thumb:hover { background-color: color-mix(in srgb, var(--muted) 50%, transparent); }
+
+  /* top bar: quiet surface, the name in bold, tabs as pills */
+  :root[data-style="modern"] header {
+    height: 52px; gap: 8px; background: color-mix(in srgb, var(--panel) 88%, transparent);
+    backdrop-filter: saturate(1.4) blur(10px); border-bottom-color: var(--border);
+  }
+  :root[data-style="modern"] header h1 { opacity: 1; font-weight: 700; letter-spacing: -0.02em; font-size: calc(15px * var(--ui-scale)); }
+  :root[data-style="modern"] #headerHomeTabs { align-items: center; margin-left: 14px; gap: 2px; }
+  :root[data-style="modern"] .doc-tab {
+    opacity: 1; color: var(--muted); border-bottom: none; border-radius: var(--radius-sm);
+    padding: 6px 12px; margin-right: 2px; font-weight: 500; transition: background 0.12s, color 0.12s;
+  }
+  :root[data-style="modern"] #headerHomeTabs .doc-tab { padding: 6px 12px; }
+  :root[data-style="modern"] .doc-tab:hover { color: var(--text); background: var(--hover); }
+  :root[data-style="modern"] .doc-tab.active { color: var(--text); background: var(--btn); box-shadow: inset 0 0 0 1px var(--border); }
+  :root[data-style="modern"] .doc-tabs:not(.header-doc-tabs) { border-bottom: none; gap: 2px; }
+  :root[data-style="modern"] .header-doc-tabs { align-items: center; gap: 2px; }
+
+  /* open documents: rounded chips instead of file tabs */
+  :root[data-style="modern"] .open-doc-tabs { align-items: center; margin: 0 0 0 6px; padding: 0 0 0 12px; gap: 4px; }
+  :root[data-style="modern"] .open-doc-tab {
+    height: 32px; padding: 0 6px 0 10px; margin: 0; border: none; border-radius: var(--radius-sm);
+    transition: background 0.12s, color 0.12s;
+  }
+  :root[data-style="modern"] .open-doc-tab.active {
+    margin: 0; padding: 0 6px 0 10px; background: var(--btn); box-shadow: inset 0 0 0 1px var(--border);
+  }
+  :root[data-style="modern"] .open-doc-tab-close { border-radius: 6px; }
+  :root[data-style="modern"] .doc-bar { min-height: 44px; border-bottom-color: var(--border); }
+
+  /* buttons and fields */
+  :root[data-style="modern"] button, :root[data-style="modern"] .iconBtn {
+    border-radius: var(--radius-sm); font-weight: 500; transition: background 0.12s, color 0.12s, box-shadow 0.12s, opacity 0.12s;
+  }
+  :root[data-style="modern"] header .iconBtn {
+    width: 34px; height: 34px; padding: 0; display: inline-flex; align-items: center; justify-content: center;
+    background: transparent; color: var(--muted); box-shadow: inset 0 0 0 1px var(--border);
+  }
+  :root[data-style="modern"] header .iconBtn:hover { background: var(--hover); color: var(--text); }
+  :root[data-style="modern"] .modal-actions button:not(.danger-btn):last-child,
+  :root[data-style="modern"] #settingsSave { background: var(--accent); color: #fff; }
+  :root[data-style="modern"][data-theme="dark"] .modal-actions button:not(.danger-btn):last-child,
+  :root[data-style="modern"][data-theme="dark"] #settingsSave { color: #0e0e11; }
+  :root[data-style="modern"] .notes-search, :root[data-style="modern"] .libbrowse-select,
+  :root[data-style="modern"] .modal input, :root[data-style="modern"] .modal select, :root[data-style="modern"] select {
+    border-radius: var(--radius-sm); background: var(--raised); border-color: var(--border);
+    transition: border-color 0.12s, box-shadow 0.12s;
+  }
+  :root[data-style="modern"] .notes-search { padding: 8px 12px; }
+  :root[data-style="modern"] .notes-search:focus, :root[data-style="modern"] .libbrowse-select:focus,
+  :root[data-style="modern"] .modal input:focus, :root[data-style="modern"] select:focus {
+    outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--ring);
+  }
+  :root[data-style="modern"] .zoom-btn { border: none; background: var(--btn); border-radius: var(--radius-sm); }
+  :root[data-style="modern"] .zoom-btn:hover { background: var(--btn-hover); }
+  :root[data-style="modern"] .lib-new-folder-btn { border-radius: 6px; }
+  :root[data-style="modern"] .lib-new-folder-btn:hover { background: var(--hover); }
+
+  /* side panels */
+  :root[data-style="modern"] #library, :root[data-style="modern"] #libFolderPanel { border-right-color: var(--border); }
+  :root[data-style="modern"] .lib-tabs { border-bottom-color: var(--border); }
+  :root[data-style="modern"] .lib-tab { opacity: 1; color: var(--muted); font-weight: 500; }
+  :root[data-style="modern"] .lib-tab:hover { color: var(--text); }
+  :root[data-style="modern"] .libnav-row { margin: 1px 8px; border-left: none; border-radius: var(--radius-sm); padding-left: calc(10px + var(--depth, 0) * 14px); }
+  :root[data-style="modern"] .libnav-row.active { background: var(--accent-bg); color: var(--text); }
+  :root[data-style="modern"] .libnav-row.active .lib-folder-name { font-weight: 600; }
+  :root[data-style="modern"] .lib-folder-row { border-radius: var(--radius-sm); }
+  :root[data-style="modern"] .libnav-section { color: var(--faint); letter-spacing: 0.08em; }
+  :root[data-style="modern"] #library h2 { letter-spacing: 0.08em; font-weight: 600; opacity: 0.6; }
+  :root[data-style="modern"] .lib-tag-panel { border-top-color: var(--border); }
+
+  /* cards: raised surface, soft shadow, accent ring on hover */
+  :root[data-style="modern"] .libbrowse-card, :root[data-style="modern"] .note-card,
+  :root[data-style="modern"] .writing-card {
+    background: var(--raised); border-color: var(--border); border-radius: var(--radius);
+    box-shadow: var(--shadow-sm); transition: border-color 0.15s, box-shadow 0.15s;
+  }
+  :root[data-style="modern"] .libbrowse-card { padding: 16px 18px; margin: 10px 0; }
+  :root[data-style="modern"] .libbrowse-card:hover, :root[data-style="modern"] .writing-card:hover {
+    border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); box-shadow: var(--shadow);
+  }
+  :root[data-style="modern"] .note-card { border-left-width: 3px; }
+  :root[data-style="modern"] .libbrowse-card-title { letter-spacing: -0.01em; }
+  :root[data-style="modern"] .libbrowse-row { border-radius: var(--radius-sm); }
+  :root[data-style="modern"] .libbrowse-thumb-cover { border-radius: var(--radius-sm); box-shadow: var(--shadow-sm); overflow: hidden; }
+  :root[data-style="modern"] .pdf-annot-item { border-radius: var(--radius-sm); }
+  :root[data-style="modern"] .pdf-annot-item:hover, :root[data-style="modern"] .pdf-annot-item.menu-open { background: var(--hover); }
+
+  /* chips and tags */
+  :root[data-style="modern"] .filter-chip { border-radius: 999px; opacity: 1; color: var(--muted); }
+  :root[data-style="modern"] .filter-chip.active { color: var(--text); background: var(--accent-bg); border-color: color-mix(in srgb, var(--accent) 55%, transparent); }
+  :root[data-style="modern"] .filter-tag { border-radius: 6px; }
+  :root[data-style="modern"] .filter-tag.round { border-radius: 999px; }
+  :root[data-style="modern"] .gnote-file-tag { border-radius: 6px; }
+
+  /* pop-ups, menus, dialogs */
+  :root[data-style="modern"] .modal-backdrop { background: rgba(10,10,15,0.45); backdrop-filter: blur(3px); }
+  :root[data-style="modern"] .modal { border-radius: 16px; box-shadow: var(--shadow-lg); padding: 24px 26px; }
+  :root[data-style="modern"] .modal h2 { font-size: calc(17px * var(--ui-scale)); letter-spacing: -0.01em; }
+  :root[data-style="modern"] .md-menu, :root[data-style="modern"] .cite-pop { border-radius: var(--radius); box-shadow: var(--shadow-lg); padding: 5px; }
+  :root[data-style="modern"] .md-menu button, :root[data-style="modern"] .cite-item { border-radius: 7px; }
+
+  /* reading-notes editor bar */
+  :root[data-style="modern"] .reading-editor-toolbar { background: color-mix(in srgb, var(--bg) 85%, transparent); backdrop-filter: blur(10px); }
+  :root[data-style="modern"] .reading-mode-toggle { background: var(--btn); border-radius: 9px; padding: 2px; }
+  :root[data-style="modern"] .reading-mode-btn { border-radius: 7px; opacity: 1; color: var(--muted); }
+  :root[data-style="modern"] .reading-mode-btn.active { background: var(--raised); color: var(--text); box-shadow: var(--shadow-sm); }
+  :root[data-style="modern"] .md-toolbar button { border-radius: 7px; }
+  :root[data-style="modern"] .reading-page-btn, :root[data-style="modern"] .reading-zoom button { border-radius: var(--radius-sm); }
+  /* library toolbar: sort select and direction joined into one control, the
+     direction as an arrow only, view as a select, and "+ File" as the main
+     button */
+  :root[data-style="modern"] .libbrowse-toolbar { gap: 10px; }
+  :root[data-style="modern"] .libbrowse-sortrow { gap: 0; }
+  :root[data-style="modern"] .libbrowse-sortrow label { opacity: 1; color: var(--muted); gap: 8px; }
+  :root[data-style="modern"] .libbrowse-toolbar .libbrowse-select,
+  :root[data-style="modern"] #homeLibSortDir {
+    height: 36px; padding: 0 12px; font-size: calc(13px * var(--ui-scale)); border: 1px solid var(--border);
+    background: var(--raised); color: var(--text); box-shadow: var(--shadow-sm);
+  }
+  :root[data-style="modern"] .libbrowse-toolbar .libbrowse-select {
+    appearance: none; -webkit-appearance: none; padding-right: 32px; cursor: pointer;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 11px center;
+  }
+  :root[data-style="modern"] #homeLibSort { border-radius: var(--radius-sm) 0 0 var(--radius-sm); }
+  :root[data-style="modern"] #homeLibSortDir {
+    opacity: 1; width: 36px; padding: 0; justify-content: center; margin-left: -1px;
+    border-radius: 0 var(--radius-sm) var(--radius-sm) 0; font-size: calc(15px * var(--ui-scale));
+  }
+  :root[data-style="modern"] #homeLibSortDir:hover { background: var(--hover); }
+  :root[data-style="modern"] #homeLibSortDir .sortdir-label { display: none; }
+  :root[data-style="modern"] .libbrowse-toolbar .libbrowse-search { height: 36px; box-shadow: var(--shadow-sm); }
+  :root[data-style="modern"] #homeNewFolderBtn, :root[data-style="modern"] #homeNewFileBtn {
+    height: 36px; padding: 0 14px; opacity: 1; font-size: calc(13px * var(--ui-scale)); font-weight: 600;
+  }
+  :root[data-style="modern"] #homeNewFolderBtn { background: var(--raised); border: 1px solid var(--border); box-shadow: var(--shadow-sm); }
+  :root[data-style="modern"] #homeNewFolderBtn:hover { background: var(--hover); }
+  :root[data-style="modern"] #homeNewFileBtn { background: var(--accent); color: #fff; box-shadow: var(--shadow-sm); }
+  :root[data-style="modern"][data-theme="dark"] #homeNewFileBtn { color: #0e0e11; }
+  :root[data-style="modern"] #homeNewFileBtn:hover { filter: brightness(1.08); }
+  :root[data-style="modern"] body.reading-paper .reading-page, :root[data-style="modern"] .rn-sheet { border-radius: 4px; }
 </style>
 <!--SAVED_SETTINGS-->
 <script>
@@ -1190,7 +1405,9 @@ addEventListener("pagehide", function () { flushSettings(true); });
     var t = lsGet("chartae-theme") || "system";
     if (t === "system") t = matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
     document.documentElement.setAttribute("data-theme", t);
-    var c = JSON.parse(lsGet("chartae-colors-" + t) || "{}");
+    var st = lsGet("chartae-style") === "modern" ? "modern" : "classic";
+    document.documentElement.setAttribute("data-style", st);
+    var c = JSON.parse(lsGet("chartae-colors-" + (st === "modern" ? "modern-" : "") + t) || "{}");
     for (var k in c) document.documentElement.style.setProperty("--" + k, c[k]);
     var ui = parseFloat(lsGet("chartae-ui-scale"));
     if (ui) document.documentElement.style.setProperty("--ui-scale", ui);
@@ -1199,6 +1416,7 @@ addEventListener("pagehide", function () { flushSettings(true); });
 </script>
 </head>
 <body>
+<div id="loadingOverlay" aria-live="polite"><div class="loading-note"><span class="loading-spinner"></span>Loading…</div></div>
 <header>
   <h1>Chartae</h1>
   <div class="doc-tabs header-doc-tabs" id="headerHomeTabs">
@@ -1313,7 +1531,7 @@ addEventListener("pagehide", function () { flushSettings(true); });
   <div id="libFolderPanel">
     <div class="lib-tabs">
       <span class="lib-tab lib-tab-title">Folders</span>
-      <button id="libFolderNewBtn" class="lib-new-folder-btn" title="New folder">+ Folder</button>
+      <button id="libFolderNewBtn" class="lib-new-folder-btn" title="New folder" aria-label="New folder"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 10.5v5M9.5 13h5"/></svg></button>
       <button id="libFolderHideBtn" class="lib-new-folder-btn" title="Hide folder panel">&lsaquo;</button>
     </div>
     <nav id="libFolderNav" aria-label="Folders"></nav>
@@ -1714,6 +1932,13 @@ addEventListener("pagehide", function () { flushSettings(true); });
       <label><input type="checkbox" id="libraryLinksToggle" checked> Show library links in the PDF view</label>
     </div>
     <div class="settings-section">
+      <div class="theme-row" style="margin-bottom:12px;">
+        <span>Style</span>
+        <select id="styleSelect">
+          <option value="classic">Classic</option>
+          <option value="modern">Modern</option>
+        </select>
+      </div>
       <div class="theme-row">
         <span>Theme</span>
         <select id="themeSelect">
@@ -2672,7 +2897,7 @@ async function showHomeTab(tab) {
     lastHomeTab = tab;
     await openCurrentDoc();
   }
-  switchHomeTab(tab);
+  await switchHomeTab(tab);
 }
 
 // ---- open PDF (upload button + drag-and-drop anywhere) ----
@@ -6538,11 +6763,16 @@ function resolvedTheme() {
   const t = themeChoice();
   return t === "system" ? (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark") : t;
 }
+// Settings -> Style: "classic" (the original look) or "modern"; each has its
+// own light and dark palettes, and custom colors are kept per style and theme.
+function styleChoice() { return lsGet("chartae-style") === "modern" ? "modern" : "classic"; }
+function colorsKey() { return "chartae-colors-" + (styleChoice() === "modern" ? "modern-" : "") + resolvedTheme(); }
 function applyTheme() {
   const root = document.documentElement, t = resolvedTheme();
   root.setAttribute("data-theme", t);
+  root.setAttribute("data-style", styleChoice());
   THEME_COLORS.forEach(([k]) => root.style.removeProperty("--" + k));
-  let c = {}; try { c = JSON.parse(lsGet("chartae-colors-" + t) || "{}"); } catch (e) {}
+  let c = {}; try { c = JSON.parse(lsGet(colorsKey()) || "{}"); } catch (e) {}
   for (const k in c) root.style.setProperty("--" + k, c[k]);
 }
 matchMedia("(prefers-color-scheme: light)").addEventListener("change", () => { if (themeChoice() === "system") { applyTheme(); renderColorPickers(); } });
@@ -6557,10 +6787,9 @@ function renderColorPickers() {
     inp.type = "color";
     inp.value = cs.getPropertyValue("--" + k).trim();
     inp.addEventListener("input", () => {
-      const t = resolvedTheme();
-      let c = {}; try { c = JSON.parse(lsGet("chartae-colors-" + t) || "{}"); } catch (e) {}
+      let c = {}; try { c = JSON.parse(lsGet(colorsKey()) || "{}"); } catch (e) {}
       c[k] = inp.value;
-      lsSet("chartae-colors-" + t, JSON.stringify(c));
+      lsSet(colorsKey(), JSON.stringify(c));
       document.documentElement.style.setProperty("--" + k, inp.value);
     });
     l.appendChild(inp);
@@ -6571,8 +6800,12 @@ document.getElementById("themeSelect").addEventListener("change", e => {
   lsSet("chartae-theme", e.target.value);
   applyTheme(); renderColorPickers();
 });
+document.getElementById("styleSelect").addEventListener("change", e => {
+  lsSet("chartae-style", e.target.value);
+  applyTheme(); renderColorPickers();
+});
 document.getElementById("colorsReset").addEventListener("click", () => {
-  lsRemove("chartae-colors-" + resolvedTheme());
+  lsRemove(colorsKey());
   applyTheme(); renderColorPickers();
 });
 
@@ -6585,6 +6818,7 @@ document.getElementById("settingsBtn").addEventListener("click", async () => {
   document.getElementById("resetChatsStatus").textContent = "";
   document.getElementById("libraryLinksToggle").checked = showCitationLinks;
   document.getElementById("themeSelect").value = themeChoice();
+  document.getElementById("styleSelect").value = styleChoice();
   const sel = document.getElementById("uiScaleSelect"), cur = uiScale();
   sel.value = [...sel.options].reduce((a, o) => Math.abs(o.value - cur) < Math.abs(a - cur) ? +o.value : a, UI_SCALE_DEFAULT);
   renderColorPickers();
@@ -6746,9 +6980,11 @@ function switchHomeTab(tab) {
   document.getElementById("homeLibraryPanel").style.display = isLib ? "block" : "none";
   document.getElementById("homeGraphPanel").style.display = isGraph ? "block" : "none";
   document.body.classList.toggle("home-library", isLib);
-  if (isLib) renderLibraryBrowser();
-  if (isGraph) openGraph(); else stopGraph();
+  const loads = [];
+  if (isLib) loads.push(renderLibraryBrowser());
+  if (isGraph) loads.push(openGraph()); else stopGraph();
   askSyncScope();
+  return Promise.all(loads); // showHomeTab waits on it, for the loading overlay
 }
 document.getElementById("homeNotesTabBtn").addEventListener("click", () => showHomeTab("notes"));
 document.getElementById("homeLibraryTabBtn").addEventListener("click", () => showHomeTab("library"));
@@ -7527,7 +7763,7 @@ function graphNodeAt(mx, my) {
   };
   window.addEventListener("resize", resized);
   new ResizeObserver(resized).observe(c.parentElement);
-  new MutationObserver(() => { if (G.active) startGraph(); }).observe(document.documentElement, { attributes: true, attributeFilter: ["style", "data-theme"] });
+  new MutationObserver(() => { if (G.active) startGraph(); }).observe(document.documentElement, { attributes: true, attributeFilter: ["style", "data-theme", "data-style"] });
   matchMedia("(prefers-color-scheme: light)").addEventListener("change", () => { if (G.active) startGraph(); });
 })();
 
@@ -7865,7 +8101,9 @@ function compareLibItems(a, b) {
 
 function updateLibSortControls() {
   document.getElementById("homeLibSort").value = libSort.key;
-  document.getElementById("homeLibSortDir").textContent = libSort.desc ? "↓ Descending" : "↑ Ascending";
+  const dirBtn = document.getElementById("homeLibSortDir");
+  dirBtn.innerHTML = `<span class="sortdir-arrow">${libSort.desc ? "↓" : "↑"}</span><span class="sortdir-label">${libSort.desc ? "Descending" : "Ascending"}</span>`;
+  dirBtn.title = (libSort.desc ? "Descending" : "Ascending") + " - click to reverse";
 }
 function saveLibSort() { lsSet("chartae-library-sort", JSON.stringify(libSort)); }
 
@@ -8208,8 +8446,10 @@ function renderLibFolderHeader(tree, node) {
   el.querySelectorAll(".libhome-crumbs button").forEach(b => b.addEventListener("click", () => {
     selectLibFolder(b.dataset.all ? null : b.dataset.path);
   }));
-  // Subfolders of a real folder, as quick links (and drop targets).
-  if (libSelectedFolder && node && node.children.size) {
+  // Subfolders of a real folder, as quick links (and drop targets), then a
+  // chip to make a new one there.
+  if (libSelectedFolder) {
+    node = node || { children: new Map() };
     const wrap = document.createElement("div");
     wrap.className = "libhome-subfolders";
     sortedChildFolders(node).forEach(child => {
@@ -8220,6 +8460,12 @@ function renderLibFolderHeader(tree, node) {
       wireFolderDropTarget(b, child.path);
       wrap.appendChild(b);
     });
+    const add = document.createElement("button");
+    add.className = "libhome-subfolder libhome-subfolder-add";
+    add.title = "New subfolder in " + libSelectedFolder.split("/").pop();
+    add.innerHTML = `${ADD_ICON}<span>New folder</span>`;
+    add.addEventListener("click", () => promptNewFolder(libSelectedFolder));
+    wrap.appendChild(add);
     el.appendChild(wrap);
   }
 }
@@ -8259,7 +8505,6 @@ function renderLibraryCompactRow(item, depth) {
   const title = meta.title || item.filename;
   const typeLabel = libraryTypeLabel(meta.type);
   const authors = (meta.authors || []).join(", ");
-  const metaLine = [authors, meta.year, pagesText(item.hash)].filter(Boolean).join(" · ");
   const counts = libraryCountsCache[item.hash];
   const countsLine = counts
     ? [
@@ -8267,13 +8512,24 @@ function renderLibraryCompactRow(item, depth) {
         counts.comments ? `${counts.comments} comment${counts.comments === 1 ? "" : "s"}` : null,
       ].filter(Boolean).join(" · ")
     : "";
+  // The first author always stays in view: the meta part keeps room for it
+  // (the title gets the ellipsis instead), and the rest is cut after it.
+  // The year (and page count) never gets cut either: they sit after the authors.
+  const firstAuthor = (meta.authors || [])[0] || "";
+  const restAuthors = authors.slice(firstAuthor.length);
+  const tail = [meta.year, pagesText(item.hash)].filter(Boolean).join(" · ");
+  const tailText = tail ? (authors ? " · " : "") + tail : "";
+  const metaHtml = `${firstAuthor ? `<span class="row-meta-first">${escapeHtml(firstAuthor)}</span>` : ""}`
+    + `<span class="row-meta-rest">${escapeHtml(restAuthors)}</span>`
+    + (tailText ? `<span class="row-meta-tail">${escapeHtml(tailText)}</span>` : "");
+  const metaMinWidth = `calc(min(16em, ${(firstAuthor.length * 0.62 + 0.5).toFixed(1)}em) + ${(tailText.length * 0.6).toFixed(1)}em)`;
   const citedLine = citedByHtml(item.hash);
   row.title = [title, authors, formatLibraryCardSubtitle(meta)].filter(Boolean).join("\n");
   row.innerHTML = `
     ${DOC_ICON}
     ${typeLabel ? `<span class="libbrowse-row-type">${escapeHtml(typeLabel)}</span>` : ""}
     <span class="libbrowse-row-title">${escapeHtml(title)}${citedLine}</span>
-    <span class="libbrowse-row-meta">${escapeHtml(metaLine)}</span>
+    <span class="libbrowse-row-meta" style="min-width:${metaMinWidth}">${metaHtml}</span>
     ${notesBadgeHtml(item)}
     ${countsLine ? `<span class="libbrowse-row-counts">${escapeHtml(countsLine)}</span>` : ""}
     <span class="libbrowse-row-tags">${renderDocTagsRow(item.doc_tags)}</span>
@@ -8314,7 +8570,9 @@ function renderLibraryThumb(item) {
   card.draggable = true;
   const title = meta.title || item.filename;
   const authors = (meta.authors || []).join(", ");
-  const sub = [authors, meta.year].filter(Boolean).join(" · ");
+  const sub = authors || meta.year;
+  const subHtml = `<span class="row-meta-first">${escapeHtml(authors)}</span>`
+    + (meta.year ? `<span class="row-meta-tail">${authors ? " · " : ""}${escapeHtml(String(meta.year))}</span>` : "");
   card.title = [title, authors, formatLibraryCardSubtitle(meta)].filter(Boolean).join("\n");
   card.innerHTML = `
     <div class="libbrowse-thumb-cover">
@@ -8327,7 +8585,7 @@ function renderLibraryThumb(item) {
       </span>
     </div>
     <div class="libbrowse-thumb-title">${escapeHtml(title)}</div>
-    ${sub ? `<div class="libbrowse-thumb-sub">${escapeHtml(sub)}</div>` : ""}
+    ${sub ? `<div class="libbrowse-thumb-sub">${subHtml}</div>` : ""}
     <div class="libbrowse-row-tags libbrowse-thumb-tags">${renderDocTagsRow(item.doc_tags)}</div>
   `;
   // A PDF that can't be rendered keeps the empty cover instead of a broken image.
@@ -8364,7 +8622,7 @@ function renderLibraryCard(item, depth) {
   const title = meta.title || item.filename;
   const authors = (meta.authors || []).join(", ");
   const typeLabel = libraryTypeLabel(meta.type);
-  const sub = [formatLibraryCardSubtitle(meta), pagesText(item.hash)].filter(Boolean).join(" · ");
+  const sub = [formatLibraryCardSubtitle(meta) || meta.year || "", pagesText(item.hash)].filter(Boolean).join(" · ");
   const counts = libraryCountsCache[item.hash];
   const countsLine = counts
     ? [
@@ -9212,6 +9470,29 @@ document.getElementById("askNewChatBtn").addEventListener("click", async () => {
   check();
   setInterval(check, 3600000);
 })();
+
+// ---- loading overlay: while switching tabs or opening a document takes a
+// moment, the page blurs under a "Loading…" note. It's put up at once but
+// fades in only after ~300 ms (a CSS delay), so quick switches show nothing;
+// one frame is yielded first so it's painted before any heavy work starts.
+let loadingDepth = 0;
+function withLoading(fn) {
+  return async function (...args) {
+    if (loadingDepth++ === 0) {
+      document.body.classList.add("busy");
+      // never leave the page blocked if something hangs
+      clearTimeout(withLoading.guard);
+      withLoading.guard = setTimeout(() => { loadingDepth = 0; document.body.classList.remove("busy"); }, 20000);
+      await new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));
+    }
+    try { return await fn.apply(this, args); }
+    finally { if (--loadingDepth === 0) document.body.classList.remove("busy"); }
+  };
+}
+selectDoc = withLoading(selectDoc);
+showHomeTab = withLoading(showHomeTab);
+switchDocTab = withLoading(switchDocTab);
+openWriting = withLoading(openWriting);
 
 loadTagColors().then(openCurrentDoc).then(() => { if (lsGet("chartae-ask-open") === "1") setAskPanelOpen(true); });
 </script>

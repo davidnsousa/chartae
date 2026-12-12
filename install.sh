@@ -40,6 +40,9 @@ SOCKET_UNIT="$COMMAND_NAME.socket"
 SERVICE_UNIT="$COMMAND_NAME.service"
 # pacman packages the app needs besides Python itself
 SYSTEM_PKGS=(python)
+# nice to have: installed if missing, but the app works without them
+# (inter-font: the typeface of Settings -> Style -> Modern)
+OPTIONAL_PKGS=(inter-font)
 
 GREEN='\033[0;32m'; RED='\033[0;31m'; YELLOW='\033[1;33m'; NC='\033[0m'
 
@@ -219,6 +222,9 @@ uninstall() {
 check_system_deps() {
     if ! command -v pacman >/dev/null 2>&1; then
         warn "pacman not found - make sure these (or your distro's equivalents) are installed: ${SYSTEM_PKGS[*]}"
+        if command -v fc-list >/dev/null 2>&1 && ! fc-list : family | grep -qi '^inter'; then
+            warn "Optional: install the Inter font for the Modern style (Settings -> Style)"
+        fi
         return
     fi
     local missing=() pkg
@@ -230,6 +236,15 @@ check_system_deps() {
         sudo pacman -S --needed --noconfirm "${missing[@]}"
     fi
     info "System dependencies OK"
+    local optional=()
+    for pkg in "${OPTIONAL_PKGS[@]}"; do
+        pacman -Q "$pkg" >/dev/null 2>&1 || optional+=("$pkg")
+    done
+    if [ "${#optional[@]}" -gt 0 ]; then
+        info "Installing ${optional[*]} with pacman (used by the Modern style; needs sudo)"
+        sudo pacman -S --needed --noconfirm "${optional[@]}" \
+            || warn "Could not install ${optional[*]} - the Modern style falls back to another font"
+    fi
 }
 
 stage_files() {
