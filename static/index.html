@@ -138,7 +138,20 @@
   .lib-pane { flex: 1; min-height: 0; display: flex; flex-direction: column; }
   #sideAnnotationsList { flex: 1; min-height: 0; overflow-y: auto; margin-top: 0; padding: 0 12px 12px; }
   body.has-toc.lib-index:not(.doc-reading) #libAnnotsPane { display: none; } /* Reading notes has no Index: always annotations */
-  #sideAnnotationsFilter { flex-direction: column; align-items: flex-start; }
+  #sideAnnotationsFilter, #libAllFilter { flex-direction: column; align-items: flex-start; }
+  #libAllPane, .lib-tab-all { display: none; }
+  #libAllList { flex: 1; min-height: 0; overflow-y: auto; padding: 0 12px 12px; }
+  .pdf-annot-doc-divider { position: sticky; top: 0; z-index: 1; background: var(--bg); padding: 8px 0 4px; font-size: calc(11.5px * var(--ui-scale)); font-weight: 600; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: default; }
+  .pdf-annot-page { font-size: calc(10.5px * var(--ui-scale)); color: var(--faint); margin-right: 4px; font-variant-numeric: tabular-nums; }
+  /* a writing: the side panel lists the whole library's annotations instead of one PDF's */
+  body.writing-doc #libAnnotsPane, body.writing-doc #libIndexPane, body.writing-doc #libLibraryPane,
+  body.writing-doc .lib-tab-annots, body.writing-doc .lib-tab-index { display: none !important; }
+  body.writing-doc #libAllPane { display: flex; }
+  body.writing-doc .lib-tab-all { display: inline-block; }
+  .lib-filters-btn { margin-left: auto; line-height: 0; padding: 3px 5px; }
+  .lib-filters-btn + #libHideBtn { margin-left: 0; }
+  body.side-filters-off .lib-filters-btn { opacity: 0.45; }
+  body.side-filters-off #sideAnnotationsFilter, body.side-filters-off #libAllFilter { display: none !important; }
   .lib-search-row { flex: none; display: flex; align-items: center; gap: 6px; margin: 0 10px 10px 14px; }
   .lib-search-row input { flex: 1; min-width: 0; width: auto; margin: 0; }
   .lib-search-row button { flex: none; font-size: calc(12px * var(--ui-scale)); white-space: nowrap; }
@@ -821,6 +834,47 @@
   }
   .rn-sheet > :first-child { margin-top: 0 !important; }
   .rn-sheet-no { position: absolute; bottom: 8mm; left: 0; right: 0; text-align: center; font-size: 9pt; color: #8a8a9c; }
+  /* Writing: the library section for the user's own documents */
+  .libnav-section { display: flex; align-items: center; gap: 4px; margin: 10px 8px 2px 10px; font-size: calc(10.5px * var(--ui-scale)); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+  .libnav-section span { flex: 1; }
+  .libnav-section button { background: transparent; border: none; color: var(--muted); cursor: pointer; padding: 2px 4px; border-radius: 4px; line-height: 0; }
+  .libnav-section button:hover { color: var(--text); background: var(--hover); }
+  .libnav-section button.off { opacity: 0.45; }
+  body.lib-writing #homeLibTagChips, body.lib-writing #homeViewSelect, body.lib-writing #homeNewFolderBtn,
+  body.lib-writing #homeNewFileBtn, body.lib-writing #homeLibSortDir, body.lib-writing label:has(> #homeLibSort) { display: none !important; }
+  .writing-list-bar { display: flex; justify-content: flex-start; margin: 4px 0 12px; }
+  .writing-card { position: relative; padding: 12px 14px; margin-bottom: 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--panel); cursor: pointer; }
+  .writing-card:hover { border-color: var(--accent); }
+  .writing-card-title { font-weight: 600; display: flex; align-items: center; gap: 7px; padding-right: 60px; }
+  .writing-card-sub { font-size: calc(11.5px * var(--ui-scale)); color: var(--muted); margin-top: 2px; }
+  .writing-card-snippet { font-size: calc(12.5px * var(--ui-scale)); color: var(--muted); margin-top: 6px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .writing-card-btns { position: absolute; top: 8px; right: 8px; display: flex; gap: 4px; opacity: 0; transition: opacity 0.12s; }
+  .writing-card:hover .writing-card-btns { opacity: 1; }
+  /* a writing open as a document: only the editor, no PDF tabs or side panel */
+  body.writing-doc #headerDocTabs, body.writing-doc .export-menu, body.writing-doc #zoomControls, body.writing-doc #pageNav { display: none !important; }
+  body.writing-doc #docName { cursor: text; border-bottom: 1px dashed transparent; outline: none; }
+  body.writing-doc #docName:hover { border-bottom-color: var(--muted); }
+  body.writing-doc #docName:focus { border-bottom-color: var(--accent); }
+  /* citation pop-up at the caret, and the reference-list menu */
+  .cite-pop, .md-menu { position: fixed; z-index: 1000; min-width: 280px; max-width: 460px; padding: 4px; background: var(--panel); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 8px 28px rgba(0,0,0,0.35); font-size: calc(12.5px * var(--ui-scale)); }
+  .cite-item { padding: 6px 8px; border-radius: 5px; cursor: pointer; }
+  .cite-item.active, .cite-item:hover { background: var(--hover); }
+  .cite-item b { font-weight: 600; }
+  .cite-item .cite-title { display: block; color: var(--muted); font-size: calc(11.5px * var(--ui-scale)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cite-foot { padding: 5px 8px 3px; border-top: 1px solid var(--border); margin-top: 3px; color: var(--faint); font-size: calc(10.5px * var(--ui-scale)); }
+  .cite-foot kbd { font-family: inherit; padding: 0 3px; border: 1px solid var(--border); border-radius: 3px; }
+  .md-menu button { display: block; width: 100%; text-align: left; padding: 7px 10px; background: transparent; border: none; border-radius: 5px; color: var(--text); cursor: pointer; font: inherit; }
+  .md-menu button:hover { background: var(--hover); }
+  .pdf-annot-item.menu-open { background: var(--hover); }
+  /* icon rows turned into one ⋯ button: the icons stay as the menu's actions */
+  .icons-as-menu > button:not(.item-menu-btn) { display: none !important; }
+  .item-menu-btn { background: transparent; border: none; color: var(--muted); cursor: pointer; padding: 0 6px; border-radius: 5px;
+    font-size: calc(17px * var(--ui-scale)); line-height: 1.2; font-family: inherit; letter-spacing: 1px; }
+  .item-menu-btn:hover { color: var(--text); background: var(--hover); }
+  .menu-open .item-menu-btn, .menu-open .icons-as-menu, .menu-open .note-actions { opacity: 1 !important; visibility: visible !important; }
+  .md-menu .menu-sep { height: 1px; margin: 3px 4px; background: var(--border); }
+  .md-menu button.danger { color: var(--danger); }
+  .md-menu button span { display: block; color: var(--muted); font-size: calc(11px * var(--ui-scale)); }
   .reading-zoom { display: inline-flex; align-items: center; gap: 2px; }
   .reading-zoom button { min-width: 24px; height: 24px; padding: 0 6px; background: transparent; border: 1px solid var(--border); border-radius: 5px; color: var(--text); opacity: 0.75; cursor: pointer; }
   .reading-zoom button:hover { opacity: 1; }
@@ -1221,6 +1275,8 @@ addEventListener("pagehide", function () { flushSettings(true); });
     <div class="lib-tabs">
       <button class="lib-tab lib-tab-annots" id="libTabAnnots">File annotations</button>
       <button class="lib-tab lib-tab-index" id="libTabIndex">Index</button>
+      <span class="lib-tab lib-tab-title lib-tab-all">Library annotations</span>
+      <button id="libFiltersBtn" class="lib-new-folder-btn lib-filters-btn" title="Show or hide the color and tag filters" aria-label="Filters" aria-pressed="true"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18l-7 8v6l-4 2v-8z"/></svg></button>
       <button id="libHideBtn" class="lib-new-folder-btn" title="Hide side panel">&lsaquo;</button>
     </div>
     <div id="libLibraryPane" class="lib-pane">
@@ -1243,6 +1299,15 @@ addEventListener("pagehide", function () { flushSettings(true); });
       </div>
     </div>
     <div id="libIndexPane" class="lib-pane"><div id="libIndexList"></div></div>
+    <div id="libAllPane" class="lib-pane">
+      <div class="lib-search-row"><input type="text" id="libAllSearch" class="notes-search" placeholder="Search annotations, authors, titles…" /></div>
+      <div id="libAllList"></div>
+      <div id="libAllFilter" class="notes-filter lib-tag-panel" style="display:none;">
+        <h2>Filters</h2>
+        <span id="libAllColorChips" class="notes-filter"></span>
+        <span id="libAllTagChips" class="notes-filter"></span>
+      </div>
+    </div>
   </div>
 
   <div id="libFolderPanel">
@@ -1810,7 +1875,7 @@ function readingRefSpans(text, blockText) {
     if (target) spans.push({ start, end, kind: "doc", target });
   }
   NOTE_PAGE_REF_RE.lastIndex = 0;
-  while ((m = NOTE_PAGE_REF_RE.exec(text)) !== null) {
+  while (currentHash && (m = NOTE_PAGE_REF_RE.exec(text)) !== null) {
     const start = m.index, end = m.index + m[0].length;
     if (!free(start, end)) continue;
     const page = parseInt(m[2], 10), pageEnd = m[3] ? parseInt(m[3], 10) : page;
@@ -1821,7 +1886,7 @@ function readingRefSpans(text, blockText) {
 }
 
 function linkReadingNoteRefs(root) {
-  if (!currentHash) return;
+  if (!currentHash && !currentWritingId) return;
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
     acceptNode: n => n.parentElement.closest("a, code, pre") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT,
   });
@@ -2045,6 +2110,7 @@ async function refreshLibrary() {
   const [libData, folderData] = await Promise.all([
     fetch("/api/library").then(r => r.json()),
     fetch("/api/folders").then(r => r.json()),
+    loadWritingList(),
   ]);
   libraryItemsCache = libData.items || [];
   libraryFoldersCache = folderData.folders || [];
@@ -2179,10 +2245,11 @@ function renderTreeNode(node, depth, query, matchState) {
       <span class="lib-folder-actions">
         <button class="folder-add-btn" title="New subfolder">+</button>
         <button class="folder-rename-btn" title="Rename folder">✎</button>
-        <button class="folder-delete-btn" title="Delete folder">✕</button>
+        <button class="folder-delete-btn folder-del" title="Delete folder">✕</button>
       </span>
     `;
     row.querySelector(".lib-folder-actions").setAttribute("draggable", "false");
+    iconsToMenu(row.querySelector(".lib-folder-actions"), row);
     row.addEventListener("click", (e) => {
       if (e.target.closest(".lib-folder-actions")) return;
       toggleFolder(child.path);
@@ -2456,8 +2523,9 @@ async function confirmDeleteFolder(path, name) {
 
 document.getElementById("newFolderBtn").addEventListener("click", () => promptNewFolder(""));
 // In the home Library tab, a new folder goes inside the folder being viewed.
-document.getElementById("libFolderNewBtn").addEventListener("click", () => promptNewFolder(libSelectedFolder || ""));
-document.getElementById("homeNewFolderBtn").addEventListener("click", () => promptNewFolder(libSelectedFolder || ""));
+function folderForNewThings() { return isWritingSectionFolder(libSelectedFolder) ? "" : (libSelectedFolder || ""); }
+document.getElementById("libFolderNewBtn").addEventListener("click", () => promptNewFolder(folderForNewThings()));
+document.getElementById("homeNewFolderBtn").addEventListener("click", () => promptNewFolder(folderForNewThings()));
 document.getElementById("librarySearchInput").addEventListener("input", () => renderLibraryList());
 
 // Dropping a PDF on blank sidebar space (not on a specific folder row)
@@ -2489,6 +2557,7 @@ async function deleteDoc(hash, filename) {
 }
 
 async function selectDoc(hash) {
+  if (hash && hash.startsWith("w:")) { await openWriting(hash.slice(2)); return; }
   const res = await fetch("/api/select", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -2537,6 +2606,7 @@ const DOC_TAB_ICON = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none
 function docTabLabels(hashes) {
   const base = {}, full = {};
   hashes.forEach(h => {
+    if (h.startsWith("w:")) { base[h] = full[h] = (writingById(h.slice(2)) || {}).title || "Untitled"; return; }
     const item = libraryItemsCache.find(i => i.hash === h) || {};
     const m = item.metadata || {};
     const surname = (m.authors && m.authors[0]) ? m.authors[0].trim().split(/\s+/).pop() : "";
@@ -2555,14 +2625,14 @@ function docTabLabels(hashes) {
 function renderOpenDocTabs() {
   // drop tabs for PDFs that have left the library
   if (libraryItemsCache.length) {
-    const kept = openDocs.filter(h => libraryItemsCache.some(i => i.hash === h));
+    const kept = openDocs.filter(h => h.startsWith("w:") ? (!writingLoaded || !!writingById(h.slice(2))) : libraryItemsCache.some(i => i.hash === h));
     if (kept.length !== openDocs.length) { openDocs = kept; saveOpenDocs(); }
   }
   const bar = document.getElementById("openDocTabs");
   const { labels, full } = docTabLabels(openDocs);
   bar.innerHTML = openDocs.map(h => `
-    <div class="open-doc-tab${h === currentHash ? " active" : ""}" data-hash="${h}" title="${escapeHtml(full[h])}">
-      ${DOC_TAB_ICON}<span class="open-doc-tab-label">${escapeHtml(labels[h])}</span>
+    <div class="open-doc-tab${h === activeDocKey() ? " active" : ""}" data-hash="${h}" title="${escapeHtml(full[h])}">
+      ${h.startsWith("w:") ? PEN_ICON : DOC_TAB_ICON}<span class="open-doc-tab-label">${escapeHtml(labels[h])}</span>
       <button class="open-doc-tab-close" title="Close" aria-label="Close">✕</button>
     </div>`).join("");
   bar.style.display = openDocs.length ? "flex" : "none";
@@ -2570,7 +2640,7 @@ function renderOpenDocTabs() {
     const h = tab.dataset.hash;
     tab.addEventListener("click", e => {
       if (e.target.closest(".open-doc-tab-close")) closeDocTab(h);
-      else if (h !== currentHash) selectDoc(h);
+      else if (h !== activeDocKey()) selectDoc(h);
     });
     tab.addEventListener("auxclick", e => { if (e.button === 1) { e.preventDefault(); closeDocTab(h); } }); // middle-click
   });
@@ -2589,7 +2659,7 @@ async function closeDocTab(hash) {
   if (i < 0) return;
   openDocs.splice(i, 1);
   saveOpenDocs();
-  if (hash !== currentHash) { renderOpenDocTabs(); return; }
+  if (hash !== activeDocKey()) { renderOpenDocTabs(); return; }
   const next = openDocs[i] || openDocs[i - 1];
   if (next) { await selectDoc(next); return; }
   await showHomeTab(lastHomeTab);
@@ -2597,7 +2667,7 @@ async function closeDocTab(hash) {
 
 // Library / All annotations / Graph: leaves whatever document is showing.
 async function showHomeTab(tab) {
-  if (currentHash) {
+  if (currentHash || currentWritingId) {
     await fetch("/api/deselect", { method: "POST" });
     lastHomeTab = tab;
     await openCurrentDoc();
@@ -2693,7 +2763,7 @@ document.getElementById("homeNewFileBtn").addEventListener("click", () => {
 });
 document.getElementById("fileInput").addEventListener("change", async (e) => {
   // From the home Library tab, a new PDF lands in the folder being viewed.
-  await uploadFile(e.target.files[0], isHomeLibraryTabVisible() ? (libSelectedFolder || undefined) : undefined);
+  await uploadFile(e.target.files[0], isHomeLibraryTabVisible() ? (folderForNewThings() || undefined) : undefined);
   e.target.value = "";
 });
 
@@ -3524,7 +3594,7 @@ function renderNoteCard(note, list, query, searchInputId, onTagsChanged) {
       <button class="note-icon-btn note-open-btn" title="View in PDF">↗</button>
       <button class="note-icon-btn note-comment-btn" title="Add/edit comment">❝</button>
       <button class="note-icon-btn note-tag-btn" title="Edit tags" data-tag-btn>#</button>
-      <button class="note-icon-btn note-delete-btn" title="Delete highlight">✕</button>
+      <button class="note-icon-btn note-delete-btn note-del" title="Delete highlight">✕</button>
     </div>` : "";
   const metaRow = (note.text || fileTag)
     ? `<div class="note-meta"><div class="note-meta-left">${dotHtml}${fileTag}</div>${actionsHtml}</div>`
@@ -3550,6 +3620,14 @@ function renderNoteCard(note, list, query, searchInputId, onTagsChanged) {
 
   if (note.text) {
     const actions = card.querySelector(".note-actions");
+    iconsToMenu(actions, card, { button: false });
+    // no single main action here, so a click on the card opens its menu -
+    // but not when selecting text, or on a link, tag, comment or file name
+    card.addEventListener("click", e => {
+      if (e.target.closest("a, button, input, textarea, .gnote-file-tag, .note-tags-display, .note-comment-display, .citation-link, .tag-pill")) return;
+      if (String(window.getSelection() || "").trim()) return;
+      showClickMenu(e.clientX, e.clientY, menuOptionsFromButtons(actions, e.clientX, e.clientY), card);
+    });
     const copyBtn = actions.querySelector(".note-copy-btn");
     const contextBtn = actions.querySelector(".note-context-btn");
     const resetBtn = actions.querySelector(".note-reset-btn");
@@ -3919,12 +3997,91 @@ document.getElementById("notesSearchInput").addEventListener("input", () => rend
 // the Reading notes tab (click = paste it into the markdown editor).
 // Each instance keeps its own color and tag filter state, so switching tabs
 // never cross-affects the other panel's filters or the Notes tab's. ----
-function createAnnotationsPanel({ filterId, chipsId, tagChipsId, listId, allBtnId, tagAllBtnId, onItemClick }) {
+// A small menu at the pointer: [{label, hint?, run}]. Closes on a choice, a
+// click elsewhere, Esc or scrolling. `owner` gets .menu-open while it shows.
+function showClickMenu(x, y, options, owner) {
+  document.querySelectorAll(".click-menu").forEach(m => m._close());
+  const menu = document.createElement("div");
+  menu.className = "md-menu click-menu";
+  menu.setAttribute("role", "menu");
+  menu.innerHTML = options.map((o, i) =>
+    (o.danger && i > 0 ? `<div class="menu-sep"></div>` : "") +
+    `<button data-i="${i}" role="menuitem"${o.danger ? ` class="danger"` : ""}>${escapeHtml(o.label)}${o.hint ? `<span>${escapeHtml(o.hint)}</span>` : ""}</button>`).join("");
+  const close = () => {
+    menu.remove();
+    if (owner) owner.classList.remove("menu-open");
+    document.removeEventListener("mousedown", outside, true);
+    document.removeEventListener("keydown", onKey, true);
+    document.removeEventListener("scroll", close, true);
+  };
+  menu._close = close;
+  const outside = e => { if (!menu.contains(e.target)) close(); };
+  const onKey = e => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(); } };
+  menu.querySelectorAll("button").forEach(b => b.addEventListener("click", () => { close(); options[+b.dataset.i].run(); }));
+  document.body.appendChild(menu);
+  menu.style.minWidth = "190px";
+  menu.style.left = Math.max(8, Math.min(x, window.innerWidth - menu.offsetWidth - 8)) + "px";
+  menu.style.top = (y + menu.offsetHeight > window.innerHeight - 8 ? Math.max(8, y - menu.offsetHeight) : y) + "px";
+  if (owner) owner.classList.add("menu-open");
+  setTimeout(() => {
+    document.addEventListener("mousedown", outside, true);
+    document.addEventListener("keydown", onKey, true);
+    document.addEventListener("scroll", close, true);
+  });
+}
+
+// One menu system everywhere, opened one way per item: where a click already
+// does the main thing (open a PDF, folder or document) the menu is behind a
+// ⋯ button; where there's no main action (annotations) a click on the item
+// opens it and there's no ⋯. The icon buttons are kept, hidden, as the
+// menu's actions - each option clicks its button at the menu's spot, so
+// pop-ups that open "where you clicked" still do. Labels come from the
+// buttons' titles; deleting is last, set apart.
+function menuOptionsFromButtons(container, x, y) {
+  const opts = [...container.querySelectorAll("button")]
+    .filter(b => !b.classList.contains("item-menu-btn") && b.style.display !== "none")
+    .map(b => {
+      const label = (b.dataset.menuLabel || b.title || b.getAttribute("aria-label") || b.textContent).replace(/\s*\(.*\)$/, "");
+      return {
+        label, danger: /del/i.test(b.className),
+        run: () => {
+          b.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, clientX: x, clientY: y }));
+          if (/^copy\b/i.test(label)) flashStatus("Copied");
+        },
+      };
+    });
+  return opts.filter(o => !o.danger).concat(opts.filter(o => o.danger));
+}
+function iconsToMenu(container, owner, { button = true } = {}) {
+  if (!container || container.classList.contains("icons-as-menu")) return;
+  container.classList.add("icons-as-menu");
+  if (!button) return;
+  const more = document.createElement("button");
+  more.type = "button";
+  more.className = "item-menu-btn";
+  more.textContent = "⋯";
+  more.title = "Options";
+  more.setAttribute("aria-label", "Options");
+  more.setAttribute("aria-haspopup", "menu");
+  more.addEventListener("mousedown", e => e.stopPropagation());
+  more.addEventListener("click", e => {
+    e.stopPropagation();
+    const r = more.getBoundingClientRect();
+    showClickMenu(r.left, r.bottom + 2, menuOptionsFromButtons(container, r.left, r.bottom + 2), owner);
+  });
+  container.appendChild(more);
+}
+
+// Options for the library-wide instance: getNotes (its own source), groupLabel
+// (a heading per PDF instead of per page), searchId, and editable: false.
+function createAnnotationsPanel({ filterId, chipsId, tagChipsId, listId, allBtnId, tagAllBtnId, onItemClick, getNotes, groupLabel, searchId, editable = true }) {
   let selectedColors = null; // null = show all colors
   let selectedTags = null;   // null = show all, tagged or not
 
   // Only annotations with highlighted text are listed in this panel.
-  const listedNotes = () => (allNotesCache || []).filter(n => n.text);
+  const listedNotes = () => (getNotes ? getNotes() : (allNotesCache || [])).filter(n => n.text);
+  const searchEl = searchId ? document.getElementById(searchId) : null;
+  if (searchEl) searchEl.addEventListener("input", () => renderList());
 
   function updateFilterVisibility() {
     const hasChips = document.getElementById(chipsId).children.length || document.getElementById(tagChipsId).children.length;
@@ -3984,17 +4141,30 @@ function createAnnotationsPanel({ filterId, chipsId, tagChipsId, listId, allBtnI
 
   function renderList() {
     const list = document.getElementById(listId);
-    const items = listedNotes().filter(n =>
+    const query = searchEl ? searchEl.value.trim() : "";
+    const all = listedNotes();
+    const items = all.filter(n =>
       (!n.color || !selectedColors || selectedColors.has(n.color)) &&
-      (selectedTags === null || (n.tags || []).some(t => selectedTags.has(t))));
+      (selectedTags === null || (n.tags || []).some(t => selectedTags.has(t))) &&
+      (!query || fuzzyMatch(query, n.text + " " + (groupLabel ? groupLabel(n) : "") + " " + (n.tags || []).join(" "))));
     if (!items.length) {
-      list.innerHTML = `<div class="pdf-annot-empty">${allNotesCache.length ? "No matches." : "No highlights yet."}</div>`;
+      list.innerHTML = `<div class="pdf-annot-empty">${all.length ? "No matches." : "No highlights yet."}</div>`;
       return;
     }
     list.innerHTML = "";
-    let lastPage = null;
+    let lastPage = null, lastGroup = null;
     items.forEach(note => {
-      if (note.page !== lastPage) {
+      if (groupLabel) {
+        const g = groupLabel(note);
+        if (g !== lastGroup) {
+          const divider = document.createElement("div");
+          divider.className = "pdf-annot-doc-divider";
+          divider.textContent = g;
+          divider.title = g;
+          list.appendChild(divider);
+          lastGroup = g;
+        }
+      } else if (note.page !== lastPage) {
         const divider = document.createElement("div");
         divider.className = "pdf-annot-page-divider";
         divider.textContent = "Page " + note.page;
@@ -4006,27 +4176,21 @@ function createAnnotationsPanel({ filterId, chipsId, tagChipsId, listId, allBtnI
       item.innerHTML = `
         <span class="pdf-annot-dot" style="background:${note.color || '#a0a0b8'}"></span>
         <div class="pdf-annot-body">
-          <span class="pdf-annot-text">${linkifyAndHighlight(note.text, "", note.hash || currentHash)}</span>
+          <span class="pdf-annot-text">${groupLabel ? `<span class="pdf-annot-page">p. ${note.page}</span>` : ""}${linkifyAndHighlight(note.text, "", note.hash || currentHash)}</span>
           ${renderTagsRow(note)}
         </div>
-        <span class="pdf-annot-actions">
-          <button class="pdf-annot-edit" title="Color, tags, comment" aria-label="Edit annotation">✎</button>
-          <button class="pdf-annot-copy" title="Copy to reading notes" aria-label="Copy to reading notes">❝</button>
-        </span>
       `;
-      item.addEventListener("click", (e) => {
-        if (e.target.closest(".citation-link") || e.target.closest(".pdf-annot-actions")) return;
-        onItemClick(note);
-      });
+      // a click anywhere on it opens its menu at the pointer
+      const openMenu = (e) => {
+        const opts = [
+          { label: groupLabel ? "Copy to this document" : "Copy to reading notes", run: () => pasteNoteIntoReadingNotes(note) },
+        ];
+        if (editable) opts.push({ label: "Edit", hint: "Color, tags, comment", run: () => openHighlightBubble(item.getBoundingClientRect(), note) });
+        opts.push({ label: "Go to", hint: groupLabel ? "Open it in its PDF" : "Show it in the PDF", run: () => onItemClick(note) });
+        showClickMenu(e.clientX, e.clientY, opts, item);
+      };
+      item.addEventListener("click", (e) => { if (!e.target.closest(".citation-link")) openMenu(e); });
       // The same pop-up as clicking the highlight in the PDF.
-      item.querySelector(".pdf-annot-edit").addEventListener("click", (e) => {
-        e.stopPropagation();
-        openHighlightBubble(e.currentTarget.getBoundingClientRect(), note);
-      });
-      item.querySelector(".pdf-annot-copy").addEventListener("click", (e) => {
-        e.stopPropagation();
-        pasteNoteIntoReadingNotes(note);
-      });
       list.appendChild(item);
     });
   }
@@ -4038,6 +4202,48 @@ const sideAnnotationsPanel = createAnnotationsPanel({
   filterId: "sideAnnotationsFilter", chipsId: "sideAnnotationsColorChips", tagChipsId: "sideAnnotationsTagChips", listId: "sideAnnotationsList",
   allBtnId: "sideFilterAllBtn", tagAllBtnId: "sideTagFilterAllBtn", onItemClick: (note) => jumpToHighlightInPdf(note),
 });
+
+// A writing's side panel: every highlight in the library, a heading per PDF;
+// clicking one (or ❝) copies it into the document with its citation.
+function libNoteGroupLabel(note) {
+  const item = libraryItemsCache.find(i => i.hash === note.hash);
+  const m = (item && item.metadata) || {};
+  const surname = (m.authors && m.authors[0]) ? m.authors[0].trim().split(/\s+/).pop() : "";
+  const title = m.title || (item && item.filename) || note.filename || "Document";
+  return surname ? `${surname} ${(m.year || "").toString().slice(0, 4)} · ${title}` : title;
+}
+function libSortedNotes() {
+  const label = {};
+  return (globalNotesCache || []).slice().sort((a, b) => {
+    const la = label[a.hash] || (label[a.hash] = libNoteGroupLabel(a).toLowerCase());
+    const lb = label[b.hash] || (label[b.hash] = libNoteGroupLabel(b).toLowerCase());
+    return la < lb ? -1 : la > lb ? 1 : (a.page - b.page) || ((a.rect?.[1] || 0) - (b.rect?.[1] || 0));
+  });
+}
+let libSortedNotesCache = [];
+const libAllAnnotationsPanel = createAnnotationsPanel({
+  filterId: "libAllFilter", chipsId: "libAllColorChips", tagChipsId: "libAllTagChips", listId: "libAllList",
+  allBtnId: "libAllFilterAllBtn", tagAllBtnId: "libAllTagFilterAllBtn", searchId: "libAllSearch", editable: false,
+  getNotes: () => libSortedNotesCache, groupLabel: libNoteGroupLabel, onItemClick: note => jumpToHighlightInPdf(note),
+});
+async function loadLibraryAnnotationsPanel() {
+  if (!globalNotesCache.length) {
+    document.getElementById("libAllList").innerHTML = '<div class="pdf-annot-empty">Reading annotations…</div>';
+    try { globalNotesCache = (await (await fetch("/api/library/notes")).json()).notes || []; } catch (e) { /* stays empty */ }
+  }
+  libSortedNotesCache = libSortedNotes();
+  libAllAnnotationsPanel.renderFilters([...new Set(libSortedNotesCache.filter(n => n.color && n.text).map(n => n.color))]);
+  libAllAnnotationsPanel.renderList();
+}
+
+// The color/tag filters at the bottom of both annotation panels can be hidden; remembered.
+function setSideFilters(on) {
+  document.body.classList.toggle("side-filters-off", !on);
+  document.getElementById("libFiltersBtn").setAttribute("aria-pressed", on);
+  lsSet("chartae-side-filters", on ? "1" : "0");
+}
+setSideFilters(lsGet("chartae-side-filters") !== "0");
+document.getElementById("libFiltersBtn").addEventListener("click", () => setSideFilters(document.body.classList.contains("side-filters-off")));
 
 // Reading view's left panel: File annotations / Index tabs; the choice is remembered.
 function setLibPanelTab(tab) {
@@ -4255,6 +4461,7 @@ function scheduleReadingNotesSave() {
 }
 
 async function saveReadingNotesNow(hashOverride) {
+  if (!hashOverride && currentWritingId) return saveWritingNow(currentWritingId);
   const targetHash = hashOverride || currentHash;
   if (!readingNotesDirty || !targetHash) return;
   clearTimeout(readingNotesSaveTimer);
@@ -4279,6 +4486,25 @@ async function saveReadingNotesNow(hashOverride) {
   }
 }
 
+// A writing's text goes to its own file instead of a PDF's reading notes.
+async function saveWritingNow(id) {
+  if (!readingNotesDirty) return;
+  clearTimeout(readingNotesSaveTimer);
+  const text = document.getElementById("readingNotesTextarea").value;
+  setReadingSaveStatus("Saving…");
+  try {
+    const data = await (await fetch(`/api/writing/${id}`, {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text }),
+    })).json();
+    if (!data.ok) throw new Error(data.error);
+    const w = writingById(id);
+    if (w) Object.assign(w, data.item);
+    readingNotesDirty = false;
+    setReadingSaveStatus("Saved");
+  } catch (e) {
+    setReadingSaveStatus("Could not save");
+  }
+}
 async function loadReadingNotes() {
   const ta = document.getElementById("readingNotesTextarea");
   clearTimeout(readingNotesSaveTimer);
@@ -4286,7 +4512,7 @@ async function loadReadingNotes() {
   setReadingSaveStatus("");
   ta.value = "";
   try {
-    const data = await (await fetch("/api/reading-notes")).json();
+    const data = await (await fetch(currentWritingId ? `/api/writing/${currentWritingId}` : "/api/reading-notes")).json();
     ta.value = data.text || "";
   } catch (e) { /* leave blank */ }
   // notes already written open for reading; an empty page opens for writing
@@ -4620,6 +4846,7 @@ const MD_ICON = {
   codeblock: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9.5 9.5 7 12l2.5 2.5M14.5 9.5 17 12l-2.5 2.5"/></svg>`,
   table: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9.5h18M3 15h18M10 9.5V20"/></svg>`,
   hr: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 12h18"/><path d="M7 7h10M7 17h10" stroke-width="1.2" opacity="0.5"/></svg>`,
+  refs: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h11l3 3v13H5z"/><path d="M8.5 10.5h7M8.5 14h7M8.5 17.5h4"/><path d="M8 7h3" stroke-width="2.4"/></svg>`,
 };
 
 // [label/icon, title, action, shortcut]; null = separator
@@ -4641,7 +4868,315 @@ const MD_TOOLS = [
   [MD_ICON.codeblock, "Code block", ta => mdBlock(ta, "code"), `${MD_MOD}+Alt+C`],
   [MD_ICON.table, "Table", ta => mdBlock(ta, "table"), ""],
   [MD_ICON.hr, "Horizontal line", ta => mdBlock(ta, "hr"), ""],
+  null,
+  [MD_ICON.refs, "Reference list", (ta, btn) => openRefsMenu(ta, btn), ""],
 ];
+
+// ---- Citations while writing: typing a capitalised name or a year opens a
+// pop-up at the caret with matching library PDFs (fuzzy, by any author's
+// surname, year or title); picking one writes the APA in-text citation.
+// Enter/Tab = parenthetical "(Kennedy, 2005)", Shift+Enter = narrative
+// "Kennedy (2005)". ----
+function mdCaretXY(ta, pos) {
+  const cs = getComputedStyle(ta);
+  const d = document.createElement("div");
+  ["fontFamily", "fontSize", "fontWeight", "fontStyle", "lineHeight", "letterSpacing", "wordSpacing",
+   "paddingTop", "paddingRight", "paddingBottom", "paddingLeft", "borderTopWidth", "borderRightWidth",
+   "borderBottomWidth", "borderLeftWidth", "tabSize", "textIndent", "textTransform"].forEach(k => { d.style[k] = cs[k]; });
+  Object.assign(d.style, { position: "absolute", visibility: "hidden", top: "0", left: "0", boxSizing: "border-box",
+    width: ta.offsetWidth + "px", whiteSpace: "pre-wrap", overflowWrap: "break-word", borderStyle: "solid" });
+  d.textContent = ta.value.slice(0, pos);
+  const mark = document.createElement("span");
+  mark.textContent = "​";
+  d.appendChild(mark);
+  ta.parentNode.appendChild(d);
+  const r = { top: mark.offsetTop, left: mark.offsetLeft, height: mark.offsetHeight };
+  d.remove();
+  return r;
+}
+
+function citeSurnames(item) {
+  return ((item.metadata || {}).authors || []).map(a => a.trim().split(/\s+/).pop()).filter(Boolean);
+}
+// APA 7 in-text author part: 1 → Kennedy, 2 → Smith & Jones (narrative: and), 3+ → Smith et al.
+function apaInTextAuthors(item, narrative) {
+  const sur = citeSurnames(item);
+  if (!sur.length) return libItemTitle(item).split(/\s+/).slice(0, 4).join(" ");
+  if (sur.length === 1) return sur[0];
+  if (sur.length === 2) return `${sur[0]} ${narrative ? "and" : "&"} ${sur[1]}`;
+  return `${sur[0]} et al.`;
+}
+function apaYear(item) { return ((item.metadata || {}).year || "").toString().slice(0, 4) || "n.d."; }
+
+function citeCandidates(name, year) {
+  const n = (name || "").toLowerCase();
+  const out = [];
+  libraryItemsCache.forEach(item => {
+    const m = item.metadata || {};
+    const y = (m.year || "").toString().slice(0, 4);
+    if (year && !y.startsWith(year)) return;
+    let score = 0;
+    if (n) {
+      const sur = citeSurnames(item).map(x => x.toLowerCase());
+      if (sur[0] && sur[0].startsWith(n)) score = 0;
+      else if (sur.some(x => x.startsWith(n))) score = 1;
+      else if (sur.some(x => x.includes(n))) score = 2;
+      else if (fuzzyMatch(name, citeSurnames(item).join(" ") + " " + (m.title || ""))) score = 3;
+      else return;
+    }
+    out.push({ item, score, key: (citeSurnames(item)[0] || "") + " " + y });
+  });
+  out.sort((a, b) => a.score - b.score || a.key.localeCompare(b.key));
+  return out.slice(0, 8).map(o => o.item);
+}
+
+const citePop = { el: null, items: [], active: 0, start: 0, end: 0 };
+let citeInserting = false;
+function closeCitePop() {
+  if (citePop.el) citePop.el.remove();
+  citePop.el = null;
+  citePop.items = [];
+}
+function drawCitePop(ta) {
+  if (!citePop.el) {
+    citePop.el = document.createElement("div");
+    citePop.el.className = "cite-pop";
+    citePop.el.setAttribute("role", "listbox");
+    citePop.el.addEventListener("mousedown", e => e.preventDefault()); // keep the caret in the text
+    document.body.appendChild(citePop.el);
+  }
+  citePop.el.innerHTML = citePop.items.map((item, i) => `
+    <div class="cite-item${i === citePop.active ? " active" : ""}" data-i="${i}" role="option">
+      <b>${escapeHtml(apaInTextAuthors(item, true))} (${escapeHtml(apaYear(item))})</b>
+      <span class="cite-title">${escapeHtml(libItemTitle(item))}</span>
+    </div>`).join("") +
+    `<div class="cite-foot"><kbd>Enter</kbd> (Author, year) · <kbd>Shift+Enter</kbd> Author (year) · <kbd>Esc</kbd> close</div>`;
+  citePop.el.querySelectorAll(".cite-item").forEach(el => el.addEventListener("click", e => {
+    insertCitation(ta, citePop.items[+el.dataset.i], e.shiftKey);
+  }));
+  // just under the caret line, kept inside the window
+  const c = mdCaretXY(ta, citePop.start);
+  const r = ta.getBoundingClientRect(), k = mdTextareaScale(ta);
+  const popH = citePop.el.offsetHeight, popW = citePop.el.offsetWidth;
+  let x = r.left + c.left * k, y = r.top + (c.top + c.height) * k + 4;
+  if (y + popH > window.innerHeight - 8) y = r.top + c.top * k - popH - 4;
+  x = Math.max(8, Math.min(x, window.innerWidth - popW - 8));
+  citePop.el.style.left = x + "px";
+  citePop.el.style.top = y + "px";
+}
+const CITE_NAME = "\\p{Lu}[\\p{L}'’-]{2,}";
+const CITE_NAME_YEAR_RE = new RegExp(`(?:^|[\\s(\\[“"])(${CITE_NAME}),?\\s+((?:19|20)\\d{0,2})$`, "u");
+const CITE_NAME_RE = new RegExp(`(?:^|[\\s(\\[“"])(${CITE_NAME})$`, "u");
+const CITE_YEAR_RE = /(?:^|[\s(\[“"])((?:19|20)\d{2})$/u;
+function updateCitePop(ta) {
+  const caret = ta.selectionStart;
+  if (caret !== ta.selectionEnd) { closeCitePop(); return; }
+  const offset = Math.max(0, caret - 80);
+  const before = ta.value.slice(offset, caret);
+  if (/[\p{L}\d]/u.test(ta.value[caret] || "")) { closeCitePop(); return; } // in the middle of a word
+  let m, nameQ = "", yearQ = "";
+  if ((m = before.match(CITE_NAME_YEAR_RE))) { nameQ = m[1]; yearQ = m[2]; }
+  else if ((m = before.match(CITE_NAME_RE))) nameQ = m[1];
+  else if ((m = before.match(CITE_YEAR_RE))) yearQ = m[1];
+  else { closeCitePop(); return; }
+  const tokenLen = m[0].length - (/^[\s(\[“"]/u.test(m[0]) ? 1 : 0);
+  const items = citeCandidates(nameQ, yearQ);
+  if (!items.length) { closeCitePop(); return; }
+  citePop.items = items;
+  citePop.active = 0;
+  citePop.start = caret - tokenLen;
+  citePop.end = caret;
+  drawCitePop(ta);
+}
+function insertCitation(ta, item, narrative) {
+  if (!item) return;
+  const start = citePop.start, end = citePop.end;
+  const v = ta.value;
+  const insideParens = v[start - 1] === "(";
+  let text;
+  if (insideParens) text = `${apaInTextAuthors(item, false)}, ${apaYear(item)}` + (v[end] === ")" ? "" : ")");
+  else if (narrative) text = `${apaInTextAuthors(item, true)} (${apaYear(item)})`;
+  else text = `(${apaInTextAuthors(item, false)}, ${apaYear(item)})`;
+  closeCitePop();
+  citeInserting = true;
+  try { mdReplace(ta, start, end, text); } finally { citeInserting = false; }
+  syncReferenceList(ta);
+}
+(function setupCitePop() {
+  const ta = document.getElementById("readingNotesTextarea");
+  ta.addEventListener("input", e => {
+    if (citeInserting) return;
+    scheduleRefSync(ta);
+    if (e.inputType && !/^(insertText|deleteContentBackward|insertCompositionText)$/.test(e.inputType)) { closeCitePop(); return; }
+    if (!libraryItemsCache.length) return;
+    updateCitePop(ta);
+  });
+  // capture, so it runs before the editor's own Enter/Tab handling
+  ta.addEventListener("keydown", e => {
+    if (!citePop.el) return;
+    const n = citePop.items.length;
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      citePop.active = (citePop.active + (e.key === "ArrowDown" ? 1 : n - 1)) % n;
+      drawCitePop(ta);
+    } else if ((e.key === "Enter" || e.key === "Tab") && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      insertCitation(ta, citePop.items[citePop.active], e.key === "Enter" && e.shiftKey);
+    } else if (e.key === "Escape") {
+      closeCitePop();
+    } else return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+  }, true);
+  ta.addEventListener("blur", closeCitePop);
+  ta.addEventListener("mousedown", closeCitePop);
+  document.getElementById("main").addEventListener("scroll", closeCitePop, { passive: true });
+})();
+
+// ---- Reference list: every library PDF cited in the text, in APA, under a
+// "References" heading at the end. Running it again updates that section;
+// it can also be removed. ----
+const REFS_HEADING_RE = /^#{1,6}[ \t]+(References|Referências|Bibliography|Bibliografia)[ \t]*$/gim;
+function refsSectionStart(text) {
+  let m, last = -1;
+  REFS_HEADING_RE.lastIndex = 0;
+  while ((m = REFS_HEADING_RE.exec(text)) !== null) last = m.index;
+  return last;
+}
+// Where the reference list ends: the next heading of the same or a higher
+// level (an appendix, say), or the end of the text.
+function refsSectionEnd(text, at) {
+  const level = (text.slice(at).match(/^#+/) || ["##"])[0].length;
+  const re = new RegExp(`^#{1,${level}}[ \\t]+\\S`, "gm");
+  re.lastIndex = text.indexOf("\n", at) + 1 || text.length;
+  const m = re.exec(text);
+  return m && m.index > at ? m.index : text.length;
+}
+function citedLibraryItems(text) {
+  const hashes = new Set();
+  findCitationSpans(text).forEach(c => {
+    const t = matchCitationTarget(c.surname, c.year, null);
+    if (t) hashes.add(t.hash);
+  });
+  BARE_CITATION_RE.lastIndex = 0;
+  let m;
+  while ((m = BARE_CITATION_RE.exec(text)) !== null) {
+    const t = matchCitationTarget(citationSurname(m[1]), m[2].slice(0, 4), null);
+    if (t) hashes.add(t.hash);
+  }
+  return [...hashes].map(h => libraryItemsCache.find(i => i.hash === h)).filter(Boolean);
+}
+// The stored APA reference, with the journal and volume (or a book's title) in italics.
+function apaReferenceMarkdown(item) {
+  const m = item.metadata || {};
+  let ref = (m.apa || "").trim();
+  if (!ref) {
+    const who = (m.authors || []).join(", ") || libItemTitle(item);
+    ref = `${who} (${apaYear(item)}). ${libItemTitle(item)}.`;
+  }
+  const esc = x => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  if (m.journal) {
+    const re = new RegExp(`(\\.\\s)${esc(m.journal)}(,\\s*)?(${m.volume ? esc(m.volume) : "(?!)"})?`);
+    ref = ref.replace(re, (all, dot, comma, vol) => `${dot}*${m.journal}*${comma || ""}${vol ? `*${vol}*` : ""}`);
+  } else if (m.title && /book|report|thesis|dissertation/i.test(m.type || "")) {
+    ref = ref.replace(m.title, `*${m.title}*`);
+  }
+  return ref;
+}
+// The References section for the text above `at` (or the whole text), keeping
+// the heading as written; null when nothing in the library is cited.
+function buildRefsSection(v, at, end = v.length) {
+  const items = citedLibraryItems(at >= 0 ? v.slice(0, at) + "\n" + v.slice(end) : v);
+  const heading = at >= 0 ? v.slice(at).split("\n")[0] : "## References";
+  const after = end < v.length ? "\n" : ""; // a blank line before a heading that follows
+  if (!items.length) return { section: `${heading}\n${after}`, count: 0 };
+  const refs = items.map(apaReferenceMarkdown).sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" }));
+  return { section: `${heading}\n\n${refs.join("\n\n")}\n${after}`, count: items.length };
+}
+// Once a reference list is there it follows the text: after a citation is
+// inserted, an annotation copied in, or a pause in typing, the section is
+// rewritten if the cited works changed. The caret and scroll stay put; not
+// while the caret is inside the list itself (being edited by hand).
+function syncReferenceList(ta) {
+  const v = ta.value, at = refsSectionStart(v);
+  if (at < 0) return;
+  const hadFocus = document.activeElement === ta;
+  const selS = ta.selectionStart, selE = ta.selectionEnd;
+  const end = refsSectionEnd(v, at);
+  if (hadFocus && selE > at && selS < end) return;
+  const { section } = buildRefsSection(v, at, end);
+  if (v.slice(at, end) === section) return;
+  const shift = section.length - (end - at); // a caret below the list moves with it
+  const main = document.getElementById("main"), keep = main.scrollTop;
+  citeInserting = true;
+  try {
+    let done = false;
+    if (ta.offsetParent !== null) { // undoable, when the textarea is showing
+      ta.focus({ preventScroll: true });
+      if (document.activeElement === ta) {
+        ta.setSelectionRange(at, end);
+        done = document.execCommand("insertText", false, section);
+      }
+    }
+    if (!done) {
+      ta.setRangeText(section, at, end);
+      ta.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+    ta.setSelectionRange(selS >= end ? selS + shift : selS, selE >= end ? selE + shift : selE);
+    if (!hadFocus) ta.blur();
+  } finally { citeInserting = false; }
+  main.scrollTop = keep;
+  autosizeReadingTextarea();
+  scheduleReadingNotesSave();
+  if (document.getElementById("readingNotesPreview").style.display !== "none") setReadingModePreview();
+}
+let refSyncTimer = 0;
+function scheduleRefSync(ta) {
+  clearTimeout(refSyncTimer);
+  refSyncTimer = setTimeout(() => syncReferenceList(ta), 900);
+}
+function updateReferenceList(ta) {
+  const v = ta.value;
+  const at = refsSectionStart(v);
+  const end = at >= 0 ? refsSectionEnd(v, at) : v.length;
+  const { section, count } = buildRefsSection(v, at, end);
+  if (!count && at < 0) { flashStatus("No citations of library PDFs found in the text"); return; }
+  if (at >= 0) mdReplace(ta, at, end, section, at);
+  else {
+    const sep = !v ? "" : v.endsWith("\n\n") ? "" : v.endsWith("\n") ? "\n" : "\n\n";
+    mdReplace(ta, v.length, v.length, sep + section, v.length + sep.length);
+  }
+  flashStatus(`${count} reference${count === 1 ? "" : "s"} in the list`);
+}
+function removeReferenceList(ta) {
+  const v = ta.value, at = refsSectionStart(v);
+  if (at < 0) { flashStatus("There's no reference list to remove"); return; }
+  const end = refsSectionEnd(v, at);
+  let from = at;
+  while (from > 0 && /\s/.test(v[from - 1])) from--;
+  const keep = end < v.length ? (from > 0 ? "\n\n" : "") : (from > 0 ? "\n" : "");
+  mdReplace(ta, from, end, keep, from);
+}
+function openRefsMenu(ta, btn) {
+  const old = document.querySelector(".md-menu");
+  if (old) { old.remove(); return; }
+  const has = refsSectionStart(ta.value) >= 0;
+  const menu = document.createElement("div");
+  menu.className = "md-menu";
+  menu.innerHTML = `
+    ${has ? `<button data-act="remove">Remove reference list<span>It updates itself as you cite; this deletes it</span></button>`
+          : `<button data-act="update">Add reference list<span>APA references for every library PDF cited, at the end - kept up to date as you write</span></button>`}`;
+  menu.addEventListener("mousedown", e => e.preventDefault());
+  menu.querySelectorAll("button").forEach(b => b.addEventListener("click", () => {
+    menu.remove();
+    setReadingModeWrite();
+    if (b.dataset.act === "update") updateReferenceList(ta); else removeReferenceList(ta);
+  }));
+  document.body.appendChild(menu);
+  const r = btn.getBoundingClientRect();
+  menu.style.top = r.bottom + 6 + "px";
+  menu.style.left = Math.max(8, Math.min(r.left, window.innerWidth - menu.offsetWidth - 8)) + "px";
+  const close = e => { if (!menu.contains(e.target) && e.target !== btn && !btn.contains(e.target)) { menu.remove(); document.removeEventListener("mousedown", close, true); } };
+  setTimeout(() => document.addEventListener("mousedown", close, true));
+}
 
 (function setupReadingMarkdownTools() {
   const ta = document.getElementById("readingNotesTextarea");
@@ -4661,7 +5196,7 @@ const MD_TOOLS = [
         ta.focus({ preventScroll: true });
         ta.setSelectionRange(pos, pos);
       }
-      action(ta);
+      action(ta, btn);
     });
     bar.appendChild(btn);
   });
@@ -4701,7 +5236,7 @@ function isReadingModeToggleKey(e) {
   return (e.key === "Enter" && !e.shiftKey) || e.code === "Slash" || (e.key === "/" && !e.shiftKey);
 }
 document.addEventListener("keydown", (e) => {
-  if (!isReadingModeToggleKey(e) || activeDocTab() !== "reading" || !currentHash) return;
+  if (!isReadingModeToggleKey(e) || activeDocTab() !== "reading" || !(currentHash || currentWritingId)) return;
   e.preventDefault();
   if (document.getElementById("readingNotesPreview").style.display === "none") setReadingModePreview();
   else {
@@ -4720,32 +5255,56 @@ document.getElementById("readingNotesTextarea").addEventListener("input", () => 
 
 // On the Reading notes tab the quote goes in at the cursor; from another tab
 // it is added at the end of the notes.
+// "Kennedy, 2005" / "Smith & Jones, 2010" / "Smith et al., 2010" for a library PDF.
+function noteCitationPrefix(hash) {
+  const item = libraryItemsCache.find(i => i.hash === hash);
+  const m = (item && item.metadata) || {};
+  const sur = (m.authors || []).map(a => a.trim().split(/\s+/).pop()).filter(Boolean);
+  const year = (m.year || "").toString().slice(0, 4);
+  if (!sur.length || !year) return "";
+  const who = sur.length === 1 ? sur[0] : sur.length === 2 ? `${sur[0]} & ${sur[1]}` : `${sur[0]} et al.`;
+  return `${who}, ${year}`;
+}
 function pasteNoteIntoReadingNotes(note) {
   const ta = document.getElementById("readingNotesTextarea");
   const onReading = activeDocTab() === "reading";
-  const insertion = `> ${note.text} (${notePagesLabel(note).replace(".", ". ")})\n\n`;
+  const pages = notePagesLabel(note).replace(".", ". ");
+  const cite = currentWritingId && note.hash ? noteCitationPrefix(note.hash) : "";
+  const insertion = `> ${note.text} (${cite ? cite + ", " : ""}${pages})\n\n`;
   if (onReading) {
     setReadingModeWrite();
-    const start = ta.selectionStart ?? ta.value.length;
-    const end = ta.selectionEnd ?? ta.value.length;
+    let start = ta.selectionStart ?? ta.value.length;
+    let end = ta.selectionEnd ?? ta.value.length;
+    // never inside the reference list at the end: just above it instead
+    const refsAt = refsSectionStart(ta.value);
+    if (refsAt >= 0 && end > refsAt && start < refsSectionEnd(ta.value, refsAt)) start = end = refsAt;
     ta.value = ta.value.slice(0, start) + insertion + ta.value.slice(end);
     autosizeReadingTextarea();
     const cursor = start + insertion.length;
     ta.focus();
     ta.setSelectionRange(cursor, cursor);
   } else {
-    const sep = ta.value && !ta.value.endsWith("\n\n") ? (ta.value.endsWith("\n") ? "\n" : "\n\n") : "";
-    ta.value += sep + insertion;
+    const refsAt = refsSectionStart(ta.value);
+    if (refsAt >= 0) ta.value = ta.value.slice(0, refsAt) + insertion + ta.value.slice(refsAt);
+    else {
+      const sep = ta.value && !ta.value.endsWith("\n\n") ? (ta.value.endsWith("\n") ? "\n" : "\n\n") : "";
+      ta.value += sep + insertion;
+    }
     if (document.getElementById("readingNotesPreview").style.display !== "none") setReadingModePreview();
     flashStatus("Copied to reading notes");
   }
   scheduleReadingNotesSave();
+  syncReferenceList(ta);
 }
 
 // Best-effort flush if the tab/window closes with unsaved edits still
 // pending on the debounce - sendBeacon works during unload where a
 // normal fetch would usually get cancelled.
 window.addEventListener("beforeunload", () => {
+  if (readingNotesDirty && currentWritingId) {
+    const text = document.getElementById("readingNotesTextarea").value;
+    navigator.sendBeacon(`/api/writing/${currentWritingId}`, new Blob([JSON.stringify({ text })], { type: "application/json" }));
+  }
   if (readingNotesDirty && currentHash) {
     const text = document.getElementById("readingNotesTextarea").value;
     const blob = new Blob([JSON.stringify({ hash: currentHash, text })], { type: "application/json" });
@@ -7028,11 +7587,225 @@ function setLibSelectedFolder(path) {
   if (path === null) lsRemove("chartae-library-folder"); else lsSet("chartae-library-folder", path);
 }
 
+// ---- Writing: a library section for documents you write. "Reading notes"
+// lists every PDF with reading notes (it can be hidden); "My documents"
+// holds Markdown documents of your own, tied to no PDF, which open in the
+// same editor as reading notes. Both are pseudo-folders of the folder panel.
+const READING_FOLDER = "::reading-notes", WRITING_FOLDER = "::writing";
+function isWritingSectionFolder(path) { return path === READING_FOLDER || path === WRITING_FOLDER; }
+let showReadingFolder = lsGet("chartae-show-reading-folder") !== "0";
+let writingCache = [], writingLoaded = false;
+let currentWritingId = null;
+if (libSelectedFolder === READING_FOLDER && !showReadingFolder) setLibSelectedFolder(null);
+
+async function loadWritingList() {
+  try {
+    writingCache = (await (await fetch("/api/writing")).json()).items || [];
+    writingLoaded = true;
+  } catch (e) { /* keep what we had */ }
+}
+function writingById(id) { return writingCache.find(w => w.id === id); }
+// The open tab's key: a PDF's hash, or "w:<id>" for a writing.
+function activeDocKey() { return currentWritingId ? "w:" + currentWritingId : currentHash; }
+
+const PEN_ICON = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>`;
+const NOTES_FOLDER_ICON = `<svg class="libbrowse-folder-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path fill="currentColor" fill-opacity="0.22" d="M3 6a1 1 0 0 1 1-1h5l2 2h9a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/><path d="M8 12h8M8 15h5"/></svg>`;
+const WRITING_FOLDER_ICON = `<svg class="libbrowse-folder-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path fill="currentColor" fill-opacity="0.22" d="M6 3h8l5 5v12a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg>`;
+const EYE_ICON = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>`;
+const EYE_OFF_ICON = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18M10.6 6.1A9.8 9.8 0 0 1 12 6c6.5 0 10 6 10 6a17 17 0 0 1-3.2 3.9M6.6 6.6A17 17 0 0 0 2 12s3.5 7 10 7a9.6 9.6 0 0 0 4.4-1"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>`;
+
+function setShowReadingFolder(on) {
+  showReadingFolder = on;
+  lsSet("chartae-show-reading-folder", on ? "1" : "0");
+  if (!on && libSelectedFolder === READING_FOLDER) setLibSelectedFolder(null);
+  renderLibraryBrowserTree();
+}
+
+// Opening a card in the Reading notes folder goes straight to its notes.
+function openLibItem(hash) {
+  if (libSelectedFolder === READING_FOLDER && isHomeLibraryTabVisible()) { docSubTabs[hash] = "reading"; saveOpenDocs(); }
+  selectDoc(hash);
+}
+
+async function newWriting() {
+  let data;
+  try {
+    data = await (await fetch("/api/writing", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title: "Untitled" }) })).json();
+  } catch (e) { data = null; }
+  if (!data || !data.ok) { await showAlertModal("Couldn't create the document", (data && data.error) || "Something went wrong."); return; }
+  writingCache.unshift(data.item);
+  await openWriting(data.item.id);
+  // name it straight away
+  const name = document.getElementById("docName");
+  name.focus();
+  const range = document.createRange();
+  range.selectNodeContents(name);
+  const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(range);
+}
+
+async function renameWriting(id, title) {
+  title = (title || "").trim() || "Untitled";
+  const w = writingById(id);
+  if (w && w.title === title) return;
+  try {
+    const data = await (await fetch(`/api/writing/${id}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title }) })).json();
+    if (data.ok) Object.assign(w || {}, data.item);
+  } catch (e) { /* the old title stays */ }
+  renderOpenDocTabs();
+  if (isHomeLibraryTabVisible()) renderLibraryBrowserTree();
+}
+
+async function deleteWriting(id) {
+  const w = writingById(id);
+  const confirmed = await showConfirmModal({
+    title: `Delete "${(w && w.title) || "Untitled"}"?`,
+    message: "It moves to the writing/trash folder of your Chartae data folder, where you can still get it back.",
+    confirmLabel: "Delete",
+  });
+  if (!confirmed) return;
+  const data = await (await fetch(`/api/writing/${id}`, { method: "DELETE" })).json();
+  if (!data.ok) return;
+  writingCache = writingCache.filter(x => x.id !== id);
+  const key = "w:" + id;
+  if (openDocs.includes(key)) await closeDocTab(key);
+  else renderOpenDocTabs();
+  if (isHomeLibraryTabVisible()) renderLibraryBrowserTree();
+}
+
+// Open a writing in the document area, on the reading-notes editor.
+async function openWriting(id) {
+  if (currentWritingId && readingNotesDirty) await saveReadingNotesNow();
+  if (currentHash) { // leave the PDF that was open, saving as openCurrentDoc() does
+    savePdfPosition();
+    if (readingNotesDirty) await saveReadingNotesNow(currentHash);
+    if (abstractDirty) await saveAbstractNow(currentHash);
+    if (metadataDirty) await saveMetadataNow(currentHash);
+    await fetch("/api/deselect", { method: "POST" });
+    cancelPdfLoad();
+    closePdfDoc();
+    pdfLoadedForHash = null;
+    currentHash = null;
+  }
+  currentWritingId = id;
+  rememberOpenDoc("w:" + id);
+  document.body.classList.add("writing-doc");
+  const name = document.getElementById("docName");
+  const w = writingById(id);
+  name.textContent = (w && w.title) || "Untitled";
+  name.title = "Click to rename";
+  name.contentEditable = "plaintext-only";
+  name.spellcheck = false;
+  updateHeaderNav(true);
+  document.getElementById("emptyState").style.display = "none";
+  document.getElementById("docContent").style.display = "block";
+  readingTabScrollTop = 0;
+  document.getElementById("readingNotesTextarea").placeholder = "Write in Markdown…";
+  await switchDocTab("reading");
+  await loadReadingNotes();
+  loadLibraryAnnotationsPanel();
+}
+// Leaving a writing for a PDF or a main tab.
+async function leaveWriting() {
+  if (!currentWritingId) return;
+  if (readingNotesDirty) await saveReadingNotesNow();
+  currentWritingId = null;
+  document.body.classList.remove("writing-doc");
+  const ta = document.getElementById("readingNotesTextarea");
+  ta.placeholder = ta.dataset.placeholder || ta.placeholder;
+  const name = document.getElementById("docName");
+  name.contentEditable = "false";
+  name.title = "";
+}
+// Clicking the blank part of the page in Write mode puts the caret at the end.
+(function setupPageClick() {
+  const ta = document.getElementById("readingNotesTextarea");
+  ta.dataset.placeholder = ta.placeholder;
+  document.getElementById("readingPage").addEventListener("mousedown", e => {
+    if (e.target !== e.currentTarget || ta.style.display === "none") return;
+    e.preventDefault();
+    ta.focus({ preventScroll: true });
+    ta.setSelectionRange(ta.value.length, ta.value.length);
+    readingCaretPlaced = true;
+  });
+})();
+(function setupWritingTitle() {
+  const name = document.getElementById("docName");
+  name.addEventListener("keydown", e => {
+    if (!currentWritingId) return;
+    if (e.key === "Enter") { e.preventDefault(); name.blur(); }
+    else if (e.key === "Escape") {
+      e.preventDefault(); e.stopPropagation();
+      name.textContent = (writingById(currentWritingId) || {}).title || "Untitled";
+      name.blur();
+    }
+  });
+  name.addEventListener("blur", () => {
+    if (!currentWritingId) return;
+    const t = name.textContent.replace(/\s+/g, " ").trim() || "Untitled";
+    name.textContent = t;
+    renameWriting(currentWritingId, t);
+  });
+})();
+
+function relativeDate(iso) {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (isNaN(d)) return "";
+  const days = Math.floor((Date.now() - d) / 86400000);
+  if (days < 1 && new Date().toDateString() === d.toDateString()) return "today, " + d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  if (days < 2) return "yesterday";
+  return d.toLocaleDateString([], { day: "numeric", month: "short", year: "numeric" });
+}
+
+// "My documents": the list of writings, newest edit first.
+function renderWritingList(drop) {
+  const bar = document.createElement("div");
+  bar.className = "writing-list-bar";
+  bar.innerHTML = `<button class="lib-new-folder-btn">+ New document</button>`;
+  bar.querySelector("button").addEventListener("click", newWriting);
+  drop.appendChild(bar);
+  const items = writingShownItems();
+  if (!items.length) {
+    const empty = document.createElement("div");
+    empty.className = "libbrowse-empty";
+    empty.textContent = libSearchQuery ? "No matching documents." : "No documents yet. Use + New document to start one - it's written in Markdown, like reading notes.";
+    drop.appendChild(empty);
+    return;
+  }
+  items.forEach(w => {
+    const card = document.createElement("div");
+    card.className = "writing-card";
+    const words = w.words || 0;
+    card.innerHTML = `
+      <div class="writing-card-title">${PEN_ICON}<span>${escapeHtml(w.title || "Untitled")}</span></div>
+      <div class="writing-card-sub">Edited ${escapeHtml(relativeDate(w.modified))} · ${words} word${words === 1 ? "" : "s"}</div>
+      ${w.snippet ? `<div class="writing-card-snippet">${escapeHtml(w.snippet)}</div>` : ""}
+      <span class="writing-card-btns">
+        <button class="libbrowse-tag-btn" data-rename title="Rename">✎</button>
+        <button class="libbrowse-tag-btn libbrowse-del-btn" data-delete title="Delete">✕</button>
+      </span>`;
+    iconsToMenu(card.querySelector(".writing-card-btns"), card);
+    card.addEventListener("click", e => { if (!e.target.closest(".writing-card-btns")) openWriting(w.id); });
+    card.querySelector("[data-rename]").addEventListener("click", async e => {
+      e.stopPropagation();
+      const t = await showPromptModal({ title: "Rename document", defaultValue: w.title || "", confirmLabel: "Rename" });
+      if (t != null) renameWriting(w.id, t);
+    });
+    card.querySelector("[data-delete]").addEventListener("click", e => { e.stopPropagation(); deleteWriting(w.id); });
+    drop.appendChild(card);
+  });
+}
+function writingShownItems() {
+  return writingCache.filter(w => !libSearchQuery || fuzzyMatch(libSearchQuery, (w.title || "") + " " + (w.snippet || "")));
+}
+
 // Whether a PDF belongs in the folder being viewed. A folder shows its own
 // PDFs; while searching or filtering by tag, its subfolders' PDFs as well.
 function libItemInSelectedFolder(item) {
   const sel = libSelectedFolder, f = item.folder || "";
   if (sel === null) return true;
+  if (sel === READING_FOLDER) return itemHasReadingNotes(item);
+  if (sel === WRITING_FOLDER) return false;
   if (sel === "") return f === "";
   return f === sel || (libFilterActive() && f.startsWith(sel + "/"));
 }
@@ -7230,8 +8003,10 @@ function renderLibraryBrowserTree() {
   if (!libraryItemsCache.length && !libraryFoldersCache.length) return;
   renderLibTagChips();
   const tree = buildLibraryTree(libraryFoldersCache, libraryItemsCache);
-  const node = libSelectedFolder ? findLibraryNode(tree, libSelectedFolder) : tree;
-  if (!node) setLibSelectedFolder(null); // the folder was deleted or renamed elsewhere
+  const special = isWritingSectionFolder(libSelectedFolder);
+  document.body.classList.toggle("lib-writing", libSelectedFolder === WRITING_FOLDER);
+  const node = special ? null : libSelectedFolder ? findLibraryNode(tree, libSelectedFolder) : tree;
+  if (!node && !special) setLibSelectedFolder(null); // the folder was deleted or renamed elsewhere
   renderLibFolderNav(tree);
   renderLibFolderHeader(tree, libSelectedFolder ? node : tree);
 
@@ -7239,7 +8014,13 @@ function renderLibraryBrowserTree() {
   // The documents area is a drop zone for the folder being viewed.
   const drop = document.createElement("div");
   drop.className = "libhome-drop";
-  wireFolderDropTarget(drop, libSelectedFolder || "");
+  if (libSelectedFolder === WRITING_FOLDER) {
+    renderWritingList(drop);
+    container.appendChild(drop);
+    askContextChanged();
+    return;
+  }
+  if (!special) wireFolderDropTarget(drop, libSelectedFolder || "");
   const items = libShownItems();
   if (libraryView === "thumbs" && items.length) {
     const grid = document.createElement("div");
@@ -7251,6 +8032,7 @@ function renderLibraryBrowserTree() {
   }
   if (!items.length) {
     const msg = libFilterActive() ? "No matching PDFs here."
+      : libSelectedFolder === READING_FOLDER ? "No PDF has reading notes yet."
       : libSelectedFolder === "" ? "Every PDF is in a folder."
       : libSelectedFolder ? "No PDFs in this folder. Drag some here or use + File." : "No PDFs yet.";
     drop.innerHTML = `<div class="libbrowse-empty">${msg}</div>`;
@@ -7309,6 +8091,20 @@ function renderLibFolderNav(tree) {
     if (open) addFolders(child, depth + 1);
   });
   addFolders(tree, 0);
+
+  const head = document.createElement("div");
+  head.className = "libnav-section";
+  head.innerHTML = `<span>Writing</span>
+    <button data-eye class="${showReadingFolder ? "" : "off"}" title="${showReadingFolder ? "Hide" : "Show"} the Reading notes folder" aria-pressed="${showReadingFolder}">${showReadingFolder ? EYE_ICON : EYE_OFF_ICON}</button>
+    <button data-new title="New document" aria-label="New document">${PEN_ICON}</button>`;
+  head.querySelector("[data-eye]").addEventListener("click", () => setShowReadingFolder(!showReadingFolder));
+  head.querySelector("[data-new]").addEventListener("click", newWriting);
+  nav.appendChild(head);
+  if (showReadingFolder) {
+    const withNotes = libraryItemsCache.filter(it => itemHasReadingNotes(it) && libItemVisible(it)).length;
+    nav.appendChild(renderLibNavRow({ label: "Reading notes", path: READING_FOLDER, count: withNotes, icon: NOTES_FOLDER_ICON }));
+  }
+  nav.appendChild(renderLibNavRow({ label: "My documents", path: WRITING_FOLDER, count: writingShownItems().length, icon: WRITING_FOLDER_ICON }));
   nav.scrollTop = scroll;
 }
 
@@ -7339,9 +8135,10 @@ function renderLibNavFolderRow(child, depth, open) {
     <span class="lib-folder-actions">
       <button class="folder-add-btn" title="New subfolder" aria-label="New subfolder">+</button>
       <button class="folder-rename-btn" title="Rename folder" aria-label="Rename folder">✎</button>
-      <button class="folder-delete-btn" title="Delete folder" aria-label="Delete folder">✕</button>
+      <button class="folder-delete-btn folder-del" title="Delete folder" aria-label="Delete folder">✕</button>
     </span>`;
   row.querySelector(".lib-folder-actions").setAttribute("draggable", "false");
+  iconsToMenu(row.querySelector(".lib-folder-actions"), row);
   row.addEventListener("click", (e) => {
     if (e.target.closest(".lib-folder-actions")) return;
     if (hasChildren && e.target.closest(".lib-folder-chevron")) {
@@ -7372,6 +8169,14 @@ function renderLibNavFolderRow(child, depth, open) {
 // Above the documents: breadcrumbs to the folder being viewed, and its subfolders.
 function renderLibFolderHeader(tree, node) {
   const el = document.getElementById("libFolderHeader");
+  if (isWritingSectionFolder(libSelectedFolder)) {
+    const isW = libSelectedFolder === WRITING_FOLDER;
+    const n = isW ? writingShownItems().length : libShownItems().length;
+    const unit = isW ? "document" : "PDF";
+    el.innerHTML = `<div class="libhome-crumbs"><button data-all="1">All documents</button><span class="sep">›</span><span>Writing</span><span class="sep">›</span><span>${isW ? "My documents" : "Reading notes"}</span><span class="n">${n} ${unit}${n === 1 ? "" : "s"}</span></div>`;
+    el.querySelector("button[data-all]").addEventListener("click", () => selectLibFolder(null));
+    return;
+  }
   const n = libShownItems().length;
   const crumbs = [];
   if (libSelectedFolder === null) crumbs.push(`<span>All documents</span>`);
@@ -7475,12 +8280,13 @@ function renderLibraryCompactRow(item, depth) {
     <span class="libbrowse-row-btns">
       ${copyRefButtonHtml(meta)}
       <button class="libbrowse-tag-btn" title="Edit tags" data-tag-btn>#</button>
-      <button class="libbrowse-tag-btn libbrowse-del-btn" title="Delete this PDF from your library">✕</button>
+      <button class="libbrowse-tag-btn libbrowse-del-btn" title="Delete this PDF from your library" data-menu-label="Delete from library">✕</button>
     </span>
   `;
+  iconsToMenu(row.querySelector(".libbrowse-row-btns"), row);
   row.addEventListener("click", (e) => {
     if (e.target.closest(".libbrowse-row-btns") || e.target.closest(".libbrowse-row-tags")) return;
-    selectDoc(item.hash);
+    openLibItem(item.hash);
   });
   row.querySelector("[data-tag-btn]").addEventListener("click", (e) => {
     e.stopPropagation();
@@ -7517,7 +8323,7 @@ function renderLibraryThumb(item) {
       <span class="libbrowse-thumb-btns">
         ${copyRefButtonHtml(meta)}
         <button class="libbrowse-tag-btn" title="Edit tags" data-tag-btn>#</button>
-        <button class="libbrowse-tag-btn libbrowse-del-btn" title="Delete this PDF from your library">✕</button>
+        <button class="libbrowse-tag-btn libbrowse-del-btn" title="Delete this PDF from your library" data-menu-label="Delete from library">✕</button>
       </span>
     </div>
     <div class="libbrowse-thumb-title">${escapeHtml(title)}</div>
@@ -7526,9 +8332,10 @@ function renderLibraryThumb(item) {
   `;
   // A PDF that can't be rendered keeps the empty cover instead of a broken image.
   card.querySelector("img").addEventListener("error", (e) => e.target.remove());
+  iconsToMenu(card.querySelector(".libbrowse-thumb-btns"), card);
   card.addEventListener("click", (e) => {
     if (e.target.closest(".libbrowse-thumb-btns") || e.target.closest(".libbrowse-row-tags")) return;
-    selectDoc(item.hash);
+    openLibItem(item.hash);
   });
   card.querySelector("[data-tag-btn]").addEventListener("click", (e) => {
     e.stopPropagation();
@@ -7572,7 +8379,7 @@ function renderLibraryCard(item, depth) {
       <span class="libbrowse-card-btns">
         ${copyRefButtonHtml(meta)}
         <button class="libbrowse-tag-btn" title="Edit tags" data-tag-btn>#</button>
-        <button class="libbrowse-tag-btn libbrowse-del-btn" title="Delete this PDF from your library">✕</button>
+        <button class="libbrowse-tag-btn libbrowse-del-btn" title="Delete this PDF from your library" data-menu-label="Delete from library">✕</button>
       </span>
     </div>
     ${authors ? `<div class="libbrowse-card-sub">${escapeHtml(authors)}</div>` : ""}
@@ -7582,9 +8389,10 @@ function renderLibraryCard(item, depth) {
     <button class="libbrowse-abstract-toggle">Show abstract ▾</button>
     <div class="libbrowse-abstract-body" style="display:none;"></div>
   `;
+  iconsToMenu(card.querySelector(".libbrowse-card-btns"), card);
   card.addEventListener("click", (e) => {
     if (e.target.closest(".libbrowse-abstract-toggle") || e.target.closest(".libbrowse-abstract-body") || e.target.closest(".libbrowse-card-btns")) return;
-    selectDoc(item.hash);
+    openLibItem(item.hash);
   });
   card.querySelector("[data-tag-btn]").addEventListener("click", (e) => {
     e.stopPropagation();
@@ -7639,6 +8447,7 @@ async function loadGlobalNotes() {
 }
 
 async function openCurrentDoc() {
+  await leaveWriting(); // a writing being left, if one is showing
   savePdfPosition(); // the PDF being left, if it's showing
   const previousHash = currentHash;
   if (readingNotesDirty && previousHash) await saveReadingNotesNow(previousHash);
@@ -7940,7 +8749,8 @@ async function buildAskContext(scope, labelOnly) {
   if (kind === "library") {
     const all = libraryItemsCache;
     const items = libShownItems();
-    const where = libSelectedFolder === null ? "Library" : libSelectedFolder === "" ? "Library · Unfiled" : `Library · ${libSelectedFolder}`;
+    const where = libSelectedFolder === null ? "Library" : libSelectedFolder === "" ? "Library · Unfiled"
+      : libSelectedFolder === READING_FOLDER ? "Library · With reading notes" : libSelectedFolder === WRITING_FOLDER ? "Library" : `Library · ${libSelectedFolder}`;
     const label = where + " · " + (items.length === all.length ? `${all.length} articles` : `${items.length} of ${all.length} articles`);
     if (labelOnly) return { label };
     if (all.some(it => !(it.hash in libAbstracts))) {

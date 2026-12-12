@@ -29,6 +29,7 @@ import shutil
 import signal
 import socket
 import threading
+import unicodedata
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Optional
@@ -57,6 +58,10 @@ async def lifespan(app):
     _schedule_stop(STARTUP_GRACE)  # stop if no tab ever connects (see /api/alive)
     data_dir = get_data_dir()
     if data_dir is not None:
+        try:
+            repair_library_filenames(data_dir)
+        except Exception as e:
+            print(f"chartae: filename repair failed: {e}", file=sys.stderr)
         threading.Thread(target=normalize_library_colors_once, args=(data_dir,), daemon=True).start()
     yield
 
@@ -574,7 +579,10 @@ def build_bibtex(meta: dict) -> str:
 
 
 def sanitize_filename(name: str) -> str:
-    name = (name or "").strip()
+    # tabs, line breaks and runs of spaces (common in titles copied from
+    # PDFs) become one space: sync tools rename files with control
+    # characters (a tab as "%09"), which would lose the PDF
+    name = re.sub(r"[\x00-\x1f\x7f\s]+", " ", name or "").strip()
     name = re.sub(r'[\\/:*?"<>|]', "", name).strip()
     if not name:
         name = "untitled.pdf"
@@ -691,8 +699,79 @@ def find_metadata_candidates(pdf_path: Path) -> list:
 
 # ---------- importing PDFs into the library (by content hash) ----------
 
+def _library_name_key(name: str) -> str:
+    """A file name as a sync tool may have rewritten it: %-escapes undone,
+    accents in one Unicode form, whitespace collapsed, case ignored."""
+    name = unicodedata.normalize("NFC", requests.utils.unquote(name))  # "ç" stored as c + cedilla, as some sync tools do
+    return re.sub(r"\s+", " ", name).strip().casefold()
+
+
+def find_renamed_library_file(data_dir: Path, filename: str) -> Optional[Path]:
+    """The library file that `filename` became after a rename outside
+    Chartae (e.g. a tab saved as "%09"), or None."""
+    key = _library_name_key(filename)
+    try:
+        for p in (data_dir / "library").iterdir():
+            if p.suffix.lower() == ".pdf" and _library_name_key(p.name) == key:
+                return p
+    except OSError:
+        pass
+    return None
+
+
 def library_path_for(data_dir: Path, entry: dict) -> Path:
-    return data_dir / "library" / entry["filename"]
+    path = data_dir / "library" / entry["filename"]
+    if path.exists():
+        return path
+    return find_renamed_library_file(data_dir, entry["filename"]) or path
+
+
+def repair_library_filenames(data_dir: Path) -> int:
+    """At startup: give every PDF whose stored name has tabs, line breaks or
+    doubled spaces a clean name, finding its file even if a sync tool has
+    renamed it, and tidy the same whitespace in its title and reference.
+    Returns how many entries changed."""
+    try:
+        manifest = load_manifest(data_dir)
+    except Exception:
+        return 0
+    changed = 0
+    for entry in manifest.values():
+        name = entry.get("filename") or ""
+        meta = entry.get("metadata") or {}
+        dirty_meta = any(isinstance(meta.get(k), str) and re.search(r"[\x00-\x1f]|  ", meta[k]) for k in ("title", "apa", "journal"))
+        clean = unicodedata.normalize("NFC", sanitize_filename(name))
+        stray = clean == name and not (data_dir / "library" / name).exists() and find_renamed_library_file(data_dir, name)
+        if clean == name and not dirty_meta and not stray:
+            continue
+        if dirty_meta:
+            for k in ("title", "apa", "journal"):
+                if isinstance(meta.get(k), str):
+                    meta[k] = re.sub(r"[\x00-\x1f\s]+", " ", meta[k]).strip()
+            if isinstance(meta.get("bibtex"), str):
+                meta["bibtex"] = re.sub(r"[\x00-\x08\x0b-\x1f]+", " ", meta["bibtex"])
+            changed += 1
+        if clean != name or stray:
+            current = library_path_for(data_dir, entry)
+            if current.exists():
+                new_name = unique_library_filename(data_dir, clean, current_path=current)
+                try:
+                    current.rename(data_dir / "library" / new_name)
+                    entry["filename"] = new_name
+                    changed += 1
+                except OSError as e:
+                    print(f"chartae: could not rename {current.name}: {e}", file=sys.stderr)
+                # the one-time color pass couldn't find this file under its
+                # stored name, so its colors may never have been converted
+                try:
+                    normalize_annotation_colors(library_path_for(data_dir, entry))
+                except Exception as e:
+                    print(f"chartae: could not normalize colors in {entry['filename']}: {e}", file=sys.stderr)
+    if changed:
+        backup = data_dir / f"manifest.json.before-filename-repair-{datetime.datetime.now():%Y%m%d-%H%M%S}"
+        shutil.copy2(data_dir / "manifest.json", backup)
+        save_manifest(data_dir, manifest)
+    return changed
 
 
 def import_pdf_bytes(data: bytes, filename: str, original_path: Optional[str]) -> str:
@@ -2633,6 +2712,144 @@ async def api_set_reading_notes(payload: dict):
     entry["reading_notes"] = payload.get("text") or ""
     manifest[file_hash] = entry
     save_manifest(data_dir, manifest)
+    return {"ok": True}
+
+
+# ---------- writing: Markdown documents of the user's own, tied to no PDF ----------
+# Each is data_dir/writing/<id>.md; writing/index.json keeps their titles
+# and dates. Deleting moves the file to writing/trash/ rather than erasing it.
+
+WRITING_ID_RE = re.compile(r"^[0-9a-f]{12}$")
+_writing_lock = threading.Lock()
+
+
+def _writing_dir(data_dir: Path) -> Path:
+    d = data_dir / "writing"
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+def _load_writing_index(data_dir: Path) -> dict:
+    path = _writing_dir(data_dir) / "index.json"
+    try:
+        return json.loads(path.read_text())
+    except (OSError, ValueError):
+        return {}
+
+
+def _save_writing_index(data_dir: Path, index: dict):
+    path = _writing_dir(data_dir) / "index.json"
+    tmp = path.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(index, indent=2, ensure_ascii=False))
+    tmp.replace(path)
+
+
+def _writing_snippet(text: str) -> str:
+    lines = [l.strip().lstrip("#>*-+ ").strip() for l in text.splitlines()]
+    return " ".join(l for l in lines if l)[:240]
+
+
+def _now_iso() -> str:
+    return datetime.datetime.now().astimezone().isoformat(timespec="seconds")
+
+
+def _writing_item(data_dir: Path, wid: str, meta: dict) -> dict:
+    path = _writing_dir(data_dir) / f"{wid}.md"
+    try:
+        text = path.read_text()
+    except OSError:
+        text = ""
+    return {"id": wid, "title": meta.get("title") or "Untitled", "created": meta.get("created"),
+            "modified": meta.get("modified"), "snippet": _writing_snippet(text),
+            "words": len(text.split())}
+
+
+def _writing_or_404(wid: str):
+    data_dir = get_data_dir()
+    if data_dir is None:
+        return None, None, JSONResponse({"ok": False, "error": "data_dir not configured"}, status_code=400)
+    if not WRITING_ID_RE.match(wid or ""):
+        return None, None, JSONResponse({"ok": False, "error": "bad id"}, status_code=400)
+    index = _load_writing_index(data_dir)
+    if wid not in index:
+        return None, None, JSONResponse({"ok": False, "error": "unknown document"}, status_code=404)
+    return data_dir, index, None
+
+
+@app.get("/api/writing")
+def api_list_writing():
+    data_dir = get_data_dir()
+    if data_dir is None:
+        return {"items": []}
+    index = _load_writing_index(data_dir)
+    items = [_writing_item(data_dir, wid, meta) for wid, meta in index.items()]
+    items.sort(key=lambda i: i.get("modified") or "", reverse=True)
+    return {"items": items}
+
+
+@app.post("/api/writing")
+async def api_create_writing(payload: dict = None):
+    payload = payload or {}
+    data_dir = get_data_dir()
+    if data_dir is None:
+        return JSONResponse({"ok": False, "error": "data_dir not configured"}, status_code=400)
+    title = (payload.get("title") or "").strip() or "Untitled"
+    text = payload.get("text") or ""
+    with _writing_lock:
+        index = _load_writing_index(data_dir)
+        wid = os.urandom(6).hex()
+        while wid in index:
+            wid = os.urandom(6).hex()
+        (_writing_dir(data_dir) / f"{wid}.md").write_text(text)
+        now = _now_iso()
+        index[wid] = {"title": title, "created": now, "modified": now}
+        _save_writing_index(data_dir, index)
+    return {"ok": True, "item": _writing_item(data_dir, wid, index[wid])}
+
+
+@app.get("/api/writing/{wid}")
+def api_get_writing(wid: str):
+    data_dir, index, err = _writing_or_404(wid)
+    if err:
+        return err
+    try:
+        text = (_writing_dir(data_dir) / f"{wid}.md").read_text()
+    except OSError:
+        text = ""
+    return {"id": wid, "title": index[wid].get("title") or "Untitled", "text": text}
+
+
+@app.post("/api/writing/{wid}")
+async def api_update_writing(wid: str, payload: dict):
+    payload = payload or {}
+    with _writing_lock:
+        data_dir, index, err = _writing_or_404(wid)
+        if err:
+            return err
+        if "text" in payload:
+            (_writing_dir(data_dir) / f"{wid}.md").write_text(payload.get("text") or "")
+        if "title" in payload:
+            index[wid]["title"] = (payload.get("title") or "").strip() or "Untitled"
+        index[wid]["modified"] = _now_iso()
+        _save_writing_index(data_dir, index)
+        return {"ok": True, "item": _writing_item(data_dir, wid, index[wid])}
+
+
+@app.delete("/api/writing/{wid}")
+def api_delete_writing(wid: str):
+    with _writing_lock:
+        data_dir, index, err = _writing_or_404(wid)
+        if err:
+            return err
+        wdir = _writing_dir(data_dir)
+        trash = wdir / "trash"
+        trash.mkdir(exist_ok=True)
+        src = wdir / f"{wid}.md"
+        title = re.sub(r"[^\w\- ]+", "", index[wid].get("title") or "Untitled").strip()[:60] or "Untitled"
+        if src.exists():
+            shutil.move(str(src), str(trash / f"{title} - {wid}.md"))
+        del index[wid]
+        _save_writing_index(data_dir, index)
     return {"ok": True}
 
 
