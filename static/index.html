@@ -122,6 +122,9 @@
   .lib-tab-title, .lib-tab-annots, body.has-toc.lib-index .lib-tab-index { opacity: 1; border-bottom-color: var(--accent); }
   body.has-toc.lib-index .lib-tab-annots { opacity: 0.55; border-bottom-color: transparent; }
   body:not(.has-toc) .lib-tab-index { display: none; }
+  /* The Reading notes tab's side panel is File annotations only (no Index). */
+  body.doc-reading .lib-tab-index, body.doc-reading #libIndexPane { display: none !important; }
+  body.doc-reading .lib-tab-annots { opacity: 1 !important; border-bottom-color: var(--accent) !important; }
   #libIndexPane { display: none; }
   body.has-toc.lib-index #libIndexPane { display: flex; }
   #libIndexList { flex: 1; min-height: 0; overflow-y: auto; padding: 0 8px 12px; }
@@ -392,7 +395,23 @@
   }
   .libbrowse-card:hover .libbrowse-tag-btn { opacity: 0.65; }
   .libbrowse-tag-btn:hover { opacity: 1 !important; }
-  .libbrowse-card-btns { display: flex; gap: 2px; flex-shrink: 0; }
+  .libbrowse-card-btns { display: flex; gap: 2px; flex-shrink: 0; opacity: 0; }
+  .libbrowse-card:hover .libbrowse-card-btns, .libbrowse-card-btns:focus-within { opacity: 1; }
+  /* "Has reading notes" badge: automatic, so it looks unlike the user's tags
+     (outlined, square, icon) and sits with the counts, not in the tag row. */
+  .notes-badge {
+    display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; vertical-align: middle;
+    font-size: calc(10px * var(--ui-scale)); font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em;
+    color: var(--secondary); border: 1px solid var(--secondary); border-radius: 3px; padding: 1px 5px; line-height: 1.4;
+  }
+  .notes-badge svg { width: 11px; height: 11px; }
+  .notes-badge.icon-only { padding: 1px 3px; margin-left: 5px; }
+  .libbrowse-card-counts-row { display: flex; align-items: center; gap: 8px; margin-top: 5px; }
+  .libbrowse-card-counts-row .libbrowse-card-sub { margin-top: 0; }
+  .libbrowse-thumb-cover .notes-badge { position: absolute; top: 5px; left: 5px; background: var(--panel); }
+  .filter-tag.notes-filter { display: inline-flex; align-items: center; gap: 4px; border-radius: 3px; border-color: var(--secondary); color: var(--secondary);
+    text-transform: uppercase; letter-spacing: 0.05em; font-size: calc(10px * var(--ui-scale)); font-weight: 600; margin-right: 6px; }
+  .filter-tag.notes-filter svg { width: 11px; height: 11px; }
   .libbrowse-del-btn { font-size: calc(13px * var(--ui-scale)); }
   .libbrowse-del-btn:hover { color: var(--danger); background: var(--danger-bg); }
   .libbrowse-card-type {
@@ -759,7 +778,7 @@
   .reading-save-status { justify-self: end; font-size: calc(11px * var(--ui-scale)); opacity: 0.4; }
   .reading-notes-textarea {
     display: block; width: 100%; max-width: 720px; margin: 0 auto; box-sizing: border-box;
-    min-height: 60vh; resize: none; padding: 0; border: none; background: transparent; outline: none;
+    min-height: 60vh; resize: none; padding: 0; border: none; background: transparent; outline: none; overflow: hidden;
     color: var(--text); font-family: inherit; font-size: calc(14px * var(--ui-scale)); line-height: 1.7;
   }
   .reading-notes-preview {
@@ -1872,7 +1891,7 @@ function isHomeLibraryTabVisible() {
 let sidebarSelectedTags = null;
 
 function itemMatchesQuery(item, query) {
-  if (sidebarSelectedTags !== null && !(item.doc_tags || []).some(t => sidebarSelectedTags.has(t))) return false;
+  if (sidebarSelectedTags !== null && !itemTags(item).some(t => sidebarSelectedTags.has(t))) return false;
   if (!query) return true;
   const meta = item.metadata || {};
   const searchable = [item.filename, meta.title, (meta.authors || []).join(" "), meta.year].filter(Boolean).join(" ");
@@ -1933,7 +1952,7 @@ function renderLibraryList() {
 function renderSidebarTagPanel() {
   const panel = document.getElementById("libTagPanel"), el = document.getElementById("libTagChips");
   const counts = {};
-  libraryItemsCache.forEach(i => (i.doc_tags || []).forEach(t => { counts[t] = (counts[t] || 0) + 1; }));
+  libraryItemsCache.forEach(i => itemTags(i).forEach(t => { counts[t] = (counts[t] || 0) + 1; }));
   const tags = Object.keys(counts).sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" }));
   if (sidebarSelectedTags) {
     sidebarSelectedTags = new Set([...sidebarSelectedTags].filter(t => counts[t]));
@@ -1941,7 +1960,8 @@ function renderSidebarTagPanel() {
   }
   panel.style.display = tags.length ? "" : "none";
   document.getElementById("libTagClearBtn").style.display = sidebarSelectedTags ? "" : "none";
-  el.innerHTML = tags.map(t => {
+  el.innerHTML = (counts[NOTES_TAG] ? notesFilterChipHtml(sidebarSelectedTags && sidebarSelectedTags.has(NOTES_TAG), counts[NOTES_TAG]) : "") +
+    tags.filter(t => t !== NOTES_TAG).map(t => {
     const c = colorForTag(t), active = sidebarSelectedTags && sidebarSelectedTags.has(t);
     return `<button class="filter-tag round${active ? " active" : ""}" data-tag="${escapeHtml(t)}" style="border-color:${c}; color:${c};">${escapeHtml(t)}<span class="n">${counts[t]}</span></button>`;
   }).join("");
@@ -2047,7 +2067,7 @@ function renderLibItem(item, depth) {
   div.innerHTML = `
     ${DOC_ICON}
     <div class="lib-item-info">
-      <span class="fname">${escapeHtml(title)}</span>
+      <span class="fname">${escapeHtml(title)}${notesBadgeHtml(item, true)}</span>
       ${sub ? `<span class="fsub">${escapeHtml(sub)}</span>` : ""}
       <div class="lib-item-tags">${renderDocTagsRow(item.doc_tags)}</div>
     </div>
@@ -2966,7 +2986,26 @@ let tagColors = {};
 let tagUsage = {};
 let nextTagColor = "#f38ba8";
 function colorForTag(tag) {
+  if (tag === NOTES_TAG) return NOTES_TAG_COLOR;
   return tagColors[tag] || nextTagColor;
+}
+
+// An automatic tag on every PDF with reading notes: shown and filterable
+// like a doc tag, but never stored in doc_tags or edited in the tag bubble.
+const NOTES_TAG = "Notes";
+const NOTES_TAG_COLOR = "#7dd3fc";
+function itemHasReadingNotes(item) { return !!(item.reading_notes || "").trim(); }
+const NOTES_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M6 3h9l3 3v15H6z"/><path d="M9 10h6M9 14h6M9 18h3"/></svg>`;
+function notesBadgeHtml(item, iconOnly) {
+  if (!itemHasReadingNotes(item)) return "";
+  return `<span class="notes-badge${iconOnly ? " icon-only" : ""}" title="Has reading notes">${NOTES_ICON}${iconOnly ? "" : "Notes"}</span>`;
+}
+function notesFilterChipHtml(active, count) {
+  return `<button class="filter-tag notes-filter${active ? " active" : ""}" data-tag="${NOTES_TAG}" title="PDFs with reading notes">${NOTES_ICON}Notes${count != null ? `<span class="n">${count}</span>` : ""}</button>`;
+}
+function itemTags(item) {
+  const tags = (item.doc_tags || []).filter(t => t !== NOTES_TAG);
+  return itemHasReadingNotes(item) ? [...tags, NOTES_TAG] : tags;
 }
 
 async function loadTagColors() {
@@ -4045,6 +4084,13 @@ async function saveReadingNotesNow(hashOverride) {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ hash: targetHash, text }),
     });
+    // keep the library's automatic Notes tag in step without a reload
+    const libItem = libraryItemsCache.find(i => i.hash === targetHash);
+    if (libItem) {
+      const had = itemHasReadingNotes(libItem);
+      libItem.reading_notes = text;
+      if (had !== itemHasReadingNotes(libItem)) { renderLibraryList(); renderLibraryBrowserTree(); }
+    }
     readingNotesDirty = false;
     setReadingSaveStatus("Saved");
   } catch (e) {
@@ -4065,11 +4111,28 @@ async function loadReadingNotes() {
   setReadingModeWrite();
 }
 
+// The textarea is as tall as its text, so the whole tab scrolls (like
+// Overview) instead of a box inside it. Keeps the tab's scroll position,
+// which collapsing the height for a moment would otherwise reset.
+function autosizeReadingTextarea() {
+  const ta = document.getElementById("readingNotesTextarea");
+  if (ta.style.display === "none") return;
+  const mainEl = document.getElementById("main"), top = mainEl.scrollTop;
+  ta.style.height = "auto";
+  ta.style.height = ta.scrollHeight + "px";
+  // growing can add the tab's scrollbar, which narrows the text and wraps
+  // more lines: measure again until the height settles
+  for (let i = 0; i < 3 && ta.scrollHeight > ta.clientHeight; i++) ta.style.height = ta.scrollHeight + "px";
+  mainEl.scrollTop = top;
+}
+window.addEventListener("resize", autosizeReadingTextarea);
+
 function setReadingModeWrite() {
   document.getElementById("readingNotesTextarea").style.display = "block";
   document.getElementById("readingNotesPreview").style.display = "none";
   document.getElementById("readingWriteBtn").classList.add("active");
   document.getElementById("readingPreviewBtn").classList.remove("active");
+  autosizeReadingTextarea();
 }
 function setReadingModePreview() {
   document.getElementById("readingNotesPreview").innerHTML = renderMarkdown(document.getElementById("readingNotesTextarea").value);
@@ -4080,7 +4143,7 @@ function setReadingModePreview() {
 }
 document.getElementById("readingWriteBtn").addEventListener("click", setReadingModeWrite);
 document.getElementById("readingPreviewBtn").addEventListener("click", setReadingModePreview);
-document.getElementById("readingNotesTextarea").addEventListener("input", scheduleReadingNotesSave);
+document.getElementById("readingNotesTextarea").addEventListener("input", () => { autosizeReadingTextarea(); scheduleReadingNotesSave(); });
 
 // On the Reading notes tab the quote goes in at the cursor; from another tab
 // it is added at the end of the notes.
@@ -4093,6 +4156,7 @@ function pasteNoteIntoReadingNotes(note) {
     const start = ta.selectionStart ?? ta.value.length;
     const end = ta.selectionEnd ?? ta.value.length;
     ta.value = ta.value.slice(0, start) + insertion + ta.value.slice(end);
+    autosizeReadingTextarea();
     const cursor = start + insertion.length;
     ta.focus();
     ta.setSelectionRange(cursor, cursor);
@@ -4151,6 +4215,7 @@ async function switchDocTab(tab) {
   const isNotes = tab === "notes";
   // The side panel (File annotations / Index) is for the PDF and Reading notes tabs only.
   document.body.classList.toggle("doc-overview", isNotes);
+  document.body.classList.toggle("doc-reading", isReading);
 
   document.getElementById("docContent").classList.toggle("pdf-mode", isPdf || isReading);
   document.getElementById("pdfTabBtn").classList.toggle("active", isPdf);
@@ -4159,6 +4224,7 @@ async function switchDocTab(tab) {
   document.getElementById("pdfTabPanel").style.display = isPdf ? "block" : "none";
   document.getElementById("notesTabPanel").style.display = isNotes ? "block" : "none";
   document.getElementById("readingTabPanel").style.display = isReading ? "block" : "none";
+  if (isReading) autosizeReadingTextarea(); // its height can only be measured once shown
   document.getElementById("zoomControls").style.display = "flex";
   updateZoomLabel();
   if (isPdf && pdfLoadedForHash !== currentHash) {
@@ -4295,6 +4361,7 @@ function updateZoomLabel() {
 function applyContentZoom() {
   document.getElementById("notesTabPanel").style.zoom = tabZoom.notes;
   document.getElementById("readingEditorCol").style.zoom = tabZoom.reading;
+  autosizeReadingTextarea();
 }
 applyContentZoom();
 
@@ -6400,12 +6467,12 @@ function libItemTitle(item) { return (item.metadata && item.metadata.title) || i
 function libSearchText(item) {
   const m = item.metadata || {};
   const abs = item.abstract_override != null ? item.abstract_override : (libAbstracts[item.hash] || "");
-  return [item.filename, m.title, (m.authors || []).join(" "), m.year, m.journal, (item.doc_tags || []).join(" "), abs]
+  return [item.filename, m.title, (m.authors || []).join(" "), m.year, m.journal, itemTags(item).join(" "), abs]
     .filter(Boolean).join(" ");
 }
 
 function libItemVisible(item) {
-  if (libSelectedTags !== null && !(item.doc_tags || []).some(t => libSelectedTags.has(t))) return false;
+  if (libSelectedTags !== null && !itemTags(item).some(t => libSelectedTags.has(t))) return false;
   if (libSearchQuery && !fuzzyMatch(libSearchQuery, libSearchText(item))) return false;
   return true;
 }
@@ -6493,7 +6560,7 @@ async function ensureLibAbstracts() {
 
 function renderLibTagChips() {
   const el = document.getElementById("homeLibTagChips");
-  const tags = [...new Set(libraryItemsCache.flatMap(i => i.doc_tags || []))]
+  const tags = [...new Set(libraryItemsCache.flatMap(i => itemTags(i)))]
     .sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" }));
   if (libSelectedTags) {
     libSelectedTags = new Set([...libSelectedTags].filter(t => tags.includes(t)));
@@ -6501,7 +6568,8 @@ function renderLibTagChips() {
   }
   if (!tags.length) { el.innerHTML = ""; return; }
   el.innerHTML = `<button class="filter-chip${libSelectedTags === null ? " active" : ""}" data-all="1">All PDFs</button>` +
-    tags.map(t => {
+    (tags.includes(NOTES_TAG) ? notesFilterChipHtml(libSelectedTags && libSelectedTags.has(NOTES_TAG)) : "") +
+    tags.filter(t => t !== NOTES_TAG).map(t => {
       const c = colorForTag(t);
       const active = libSelectedTags && libSelectedTags.has(t);
       return `<button class="filter-tag round${active ? " active" : ""}" data-tag="${escapeHtml(t)}" style="border-color:${c}; color:${c};">${escapeHtml(t)}</button>`;
@@ -6821,6 +6889,7 @@ function renderLibraryCompactRow(item, depth) {
     ${typeLabel ? `<span class="libbrowse-row-type">${escapeHtml(typeLabel)}</span>` : ""}
     <span class="libbrowse-row-title">${escapeHtml(title)}${citedLine}</span>
     <span class="libbrowse-row-meta">${escapeHtml(metaLine)}</span>
+    ${notesBadgeHtml(item)}
     ${countsLine ? `<span class="libbrowse-row-counts">${escapeHtml(countsLine)}</span>` : ""}
     <span class="libbrowse-row-tags">${renderDocTagsRow(item.doc_tags)}</span>
     <span class="libbrowse-row-btns">
@@ -6864,6 +6933,7 @@ function renderLibraryThumb(item) {
   card.innerHTML = `
     <div class="libbrowse-thumb-cover">
       <img src="/api/thumbnail?hash=${encodeURIComponent(item.hash)}&w=200" srcset="/api/thumbnail?hash=${encodeURIComponent(item.hash)}&w=200 1x, /api/thumbnail?hash=${encodeURIComponent(item.hash)}&w=400 2x" alt="" loading="lazy" draggable="false" />
+      ${notesBadgeHtml(item)}
       <span class="libbrowse-thumb-btns">
         ${copyRefButtonHtml(meta)}
         <button class="libbrowse-tag-btn" title="Edit tags" data-tag-btn>#</button>
@@ -6927,7 +6997,7 @@ function renderLibraryCard(item, depth) {
     </div>
     ${authors ? `<div class="libbrowse-card-sub">${escapeHtml(authors)}</div>` : ""}
     ${sub ? `<div class="libbrowse-card-sub">${escapeHtml(sub)}</div>` : ""}
-    ${countsLine ? `<div class="libbrowse-card-sub libbrowse-card-counts">${escapeHtml(countsLine)}</div>` : ""}
+    ${countsLine || itemHasReadingNotes(item) ? `<div class="libbrowse-card-counts-row">${notesBadgeHtml(item)}${countsLine ? `<span class="libbrowse-card-sub libbrowse-card-counts">${escapeHtml(countsLine)}</span>` : ""}</div>` : ""}
     <div class="libbrowse-card-tags">${renderDocTagsRow(item.doc_tags)}</div>
     <button class="libbrowse-abstract-toggle">Show abstract ▾</button>
     <div class="libbrowse-abstract-body" style="display:none;"></div>
