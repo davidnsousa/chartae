@@ -126,9 +126,29 @@ def load_config() -> Optional[dict]:
     return None
 
 
-def save_config(data_dir: str):
+def save_config(data_dir: Optional[str] = None, **extra):
+    """Update config.json: the data folder and/or other keys (an empty value removes one)."""
     CONFIG_PATH.parent.mkdir(parents=True, exist_ok=True)
-    CONFIG_PATH.write_text(json.dumps({"data_dir": data_dir}, indent=2))
+    cfg = load_config() or {}
+    if data_dir is not None:
+        cfg["data_dir"] = data_dir
+    for k, v in extra.items():
+        if v:
+            cfg[k] = v
+        else:
+            cfg.pop(k, None)
+    CONFIG_PATH.write_text(json.dumps(cfg, indent=2))
+
+
+def _openalex_request(url: str, params: Optional[dict] = None, **kw):
+    """requests.get for OpenAlex, with the user's API key (Settings) when one
+    is saved: without one, OpenAlex gives every user of an IP address one
+    small shared daily budget."""
+    params = dict(params or {})
+    key = ((load_config() or {}).get("openalex_api_key") or "").strip()
+    if key:
+        params["api_key"] = key
+    return requests.get(url, params=params, **kw)
 
 
 def load_settings() -> Optional[dict]:
@@ -302,7 +322,7 @@ def openalex_lookup(query_text: str) -> Optional[dict]:
     if not query_text:
         return None
     try:
-        resp = requests.get(OPENALEX_URL, params={"search": query_text, "per_page": 1}, timeout=8)
+        resp = _openalex_request(OPENALEX_URL, params={"search": query_text, "per_page": 1}, timeout=8)
         resp.raise_for_status()
         results = resp.json().get("results", [])
         return results[0] if results else None
@@ -339,7 +359,7 @@ def openalex_lookup_by_doi(doi: str) -> Optional[dict]:
     if not doi:
         return None
     try:
-        resp = requests.get(f"{OPENALEX_URL}/https://doi.org/{doi}", timeout=8)
+        resp = _openalex_request(f"{OPENALEX_URL}/https://doi.org/{doi}", timeout=8)
         if resp.status_code == 200:
             return resp.json()
     except Exception:
@@ -1780,8 +1800,9 @@ async def api_settings(changes: dict):
 
 @app.get("/api/config")
 def api_get_config():
-    cfg = load_config()
-    return JSONResponse(cfg or {"data_dir": None, "default": str(DEFAULT_DATA_DIR)})
+    cfg = dict(load_config() or {"data_dir": None, "default": str(DEFAULT_DATA_DIR)})
+    cfg["openalex_key_set"] = bool(cfg.pop("openalex_api_key", None))  # the key itself stays on the server
+    return JSONResponse(cfg)
 
 
 @app.post("/api/config")
@@ -1795,7 +1816,10 @@ async def api_set_config(payload: dict):
         ensure_dirs(data_dir_path)
     except Exception as e:
         return JSONResponse({"ok": False, "error": str(e)}, status_code=400)
-    save_config(str(data_dir_path))
+    extra = {}
+    if "openalex_api_key" in payload:
+        extra["openalex_api_key"] = (payload.get("openalex_api_key") or "").strip()
+    save_config(str(data_dir_path), **extra)
     return {"ok": True, "data_dir": str(data_dir_path)}
 
 
@@ -2682,7 +2706,7 @@ def api_graph_cited_by():
         for i in range(0, len(keys), 50):
             chunk = keys[i:i + 50]
             try:
-                resp = requests.get(OPENALEX_URL, params={
+                resp = _openalex_request(OPENALEX_URL, params={
                     "filter": f"{field}:" + "|".join(chunk),
                     "select": "id,doi,cited_by_count", "per-page": 50,
                 }, timeout=10)
@@ -2773,7 +2797,7 @@ def _ref_from_openalex(work: dict) -> dict:
 
 
 def _openalex_get(params: dict) -> dict:
-    resp = requests.get(OPENALEX_URL, params=params, timeout=15)
+    resp = _openalex_request(OPENALEX_URL, params=params, timeout=15)
     resp.raise_for_status()
     return resp.json()
 
@@ -2829,12 +2853,12 @@ def _find_openalex_work(meta: dict) -> Optional[dict]:
     sel = {"select": OA_REF_SELECT}
     try:
         if re.fullmatch(r"W\d+", oa):
-            resp = requests.get(f"{OPENALEX_URL}/{oa}", params=sel, timeout=15)
+            resp = _openalex_request(f"{OPENALEX_URL}/{oa}", params=sel, timeout=15)
             if resp.status_code == 200:
                 return resp.json()
         doi = clean_doi(meta.get("doi") or "")
         if doi:
-            resp = requests.get(f"{OPENALEX_URL}/https://doi.org/{doi}", params=sel, timeout=15)
+            resp = _openalex_request(f"{OPENALEX_URL}/https://doi.org/{doi}", params=sel, timeout=15)
             if resp.status_code == 200:
                 return resp.json()
         if meta.get("title"):

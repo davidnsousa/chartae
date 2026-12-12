@@ -2053,6 +2053,14 @@ addEventListener("pagehide", function () { flushSettings(true); });
         <span id="resetChatsStatus" class="reading-save-status"></span>
       </div>
     </div>
+    <div class="settings-section">
+      <div class="theme-row">
+        <span>OpenAlex API key</span>
+        <input id="openalexKeyInput" type="password" autocomplete="off" style="flex:1; min-width:0;" />
+        <button id="openalexKeyRemove" type="button" style="display:none;">Remove</button>
+      </div>
+      <p style="margin:8px 0 0; font-size:calc(12px * var(--ui-scale)); opacity:0.7;">Optional. Without a key, OpenAlex lookups (citations, metadata search, graph counts) share one small free daily budget with everyone on your network. A free key from openalex.org/settings/api gives you your own.</p>
+    </div>
     <div id="settingsErr"></div>
     <div class="modal-actions">
       <button id="settingsCancel">Cancel</button>
@@ -7140,6 +7148,11 @@ const settingsModal = document.getElementById("settingsModal");
 document.getElementById("settingsBtn").addEventListener("click", async () => {
   const cfg = await (await fetch("/api/config")).json();
   document.getElementById("dataDirInput").value = cfg.data_dir || "";
+  const keyInput = document.getElementById("openalexKeyInput");
+  keyInput.value = "";
+  keyInput.placeholder = cfg.openalex_key_set ? "Key saved - type a new one to replace it" : "Paste your key";
+  document.getElementById("openalexKeyRemove").style.display = cfg.openalex_key_set ? "" : "none";
+  openalexKeyRemoved = false;
   document.getElementById("settingsErr").textContent = "";
   document.getElementById("resetChatsStatus").textContent = "";
   document.getElementById("libraryLinksToggle").checked = showCitationLinks;
@@ -7164,15 +7177,27 @@ document.getElementById("resetChatsBtn").addEventListener("click", async () => {
   status.textContent = data.removed ? `Removed ${data.removed} chat${data.removed === 1 ? "" : "s"}.` : "No chats to remove.";
   if (askScope) renderAskMessages([]);
 });
+let openalexKeyRemoved = false;
+document.getElementById("openalexKeyRemove").addEventListener("click", (e) => {
+  openalexKeyRemoved = true;
+  e.currentTarget.style.display = "none";
+  const keyInput = document.getElementById("openalexKeyInput");
+  keyInput.value = "";
+  keyInput.placeholder = "Key will be removed when you save";
+});
 document.getElementById("settingsCancel").addEventListener("click", () => {
   settingsModal.classList.remove("open");
 });
 document.getElementById("settingsSave").addEventListener("click", async () => {
   const data_dir = document.getElementById("dataDirInput").value.trim();
+  const body = { data_dir };
+  const newKey = document.getElementById("openalexKeyInput").value.trim();
+  if (newKey) body.openalex_api_key = newKey;           // empty: keep the saved one
+  else if (openalexKeyRemoved) body.openalex_api_key = "";
   const res = await fetch("/api/config", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ data_dir })
+    body: JSON.stringify(body)
   });
   const data = await res.json();
   if (data.ok) {
