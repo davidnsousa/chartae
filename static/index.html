@@ -545,6 +545,53 @@
     font-size: calc(12px * var(--ui-scale)); text-transform: uppercase; letter-spacing: 0.04em; opacity: 0.5;
     margin: 0; font-weight: 500;
   }
+  /* Overview: Annotations / Cites / Cited by */
+  .ov-tabs-row { gap: 10px; flex-wrap: wrap; border-bottom: 1px solid var(--border); }
+  .ov-tabs { display: flex; gap: 2px; }
+  .ov-tab {
+    background: transparent; border: none; border-bottom: 2px solid transparent; border-radius: 0;
+    color: var(--text); opacity: 0.5; padding: 6px 2px; margin-right: 16px; cursor: pointer;
+    font-size: calc(12px * var(--ui-scale)); text-transform: uppercase; letter-spacing: 0.04em; font-family: inherit;
+  }
+  .ov-tab:hover { background: transparent; opacity: 0.8; }
+  .ov-tab.active { opacity: 1; border-bottom-color: var(--accent); }
+  .ov-tab-n { opacity: 0.7; text-transform: none; letter-spacing: 0; }
+  .ov-refs-tools { display: flex; align-items: center; gap: 8px; margin-left: auto; font-size: calc(12px * var(--ui-scale)); }
+  .ov-refs-tools select {
+    padding: 3px 6px; border-radius: 6px; border: 1px solid var(--border); background: var(--bg); color: var(--text);
+    font-size: calc(12px * var(--ui-scale)); font-family: inherit;
+  }
+  .ov-refs-tools label { color: var(--muted); display: flex; align-items: center; gap: 5px; }
+  #notesTabPanel:not(.ov-refs) .ov-refs-tools, #notesTabPanel:not(.ov-refs) #ovRefsPane { display: none; }
+  #notesTabPanel.ov-refs #ovAnnotsPane, #notesTabPanel.ov-refs #manageColorsBtn { display: none !important; }
+  .refs-status { color: var(--muted); font-size: calc(12.5px * var(--ui-scale)); margin: 0 0 10px; }
+  .refs-status.err { color: var(--danger); }
+  .ref-item { border: 1px solid var(--border); border-radius: 8px; background: var(--panel); margin-bottom: 6px; }
+  .ref-item:hover { border-color: color-mix(in srgb, var(--accent) 50%, var(--border)); }
+  .ref-row { display: flex; align-items: flex-start; gap: 8px; padding: 9px 10px 9px 8px; cursor: pointer; }
+  .ref-chevron { width: 12px; flex: none; color: var(--muted); font-size: calc(11px * var(--ui-scale)); padding-top: 2px; }
+  .ref-main { flex: 1; min-width: 0; }
+  .ref-title { font-size: calc(13.5px * var(--ui-scale)); line-height: 1.35; }
+  .ref-sub { font-size: calc(12px * var(--ui-scale)); color: var(--muted); margin-top: 2px; line-height: 1.35; }
+  .ref-actions { display: flex; align-items: center; gap: 4px; flex: none; }
+  .ref-btn {
+    width: 26px; height: 26px; padding: 0; display: inline-flex; align-items: center; justify-content: center;
+    background: transparent; border: 1px solid transparent; border-radius: 6px; color: var(--faint); cursor: pointer;
+  }
+  .ref-btn:hover:not(:disabled) { background: var(--hover); color: var(--text); }
+  .ref-btn:disabled { cursor: default; opacity: 0.45; }
+  .ref-btn.avail { color: var(--accent); }
+  .ref-btn.inlib { color: var(--ok); }
+  .ref-btn.copied { color: var(--ok); }
+  .ref-btn.busy svg { animation: ref-spin 1s linear infinite; }
+  @keyframes ref-spin { to { transform: rotate(360deg); } }
+  .ref-detail { padding: 0 14px 12px 28px; font-size: calc(13px * var(--ui-scale)); line-height: 1.55; }
+  .ref-abstract { opacity: 0.9; white-space: pre-wrap; }
+  .ref-abstract.none { color: var(--muted); font-style: italic; }
+  .ref-links { margin-top: 8px; display: flex; gap: 14px; flex-wrap: wrap; font-size: calc(12px * var(--ui-scale)); }
+  .ref-links a { color: var(--accent); }
+  .ref-err { color: var(--danger); font-size: calc(12px * var(--ui-scale)); margin-top: 6px; }
+  :root[data-style="modern"] .ref-item { border-radius: var(--radius-sm); background: var(--raised); box-shadow: var(--shadow-sm); }
   .notes-filter { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
   #notesFilter, #globalFilter { margin-bottom: 12px; }
   .notes-search {
@@ -862,6 +909,21 @@
   .libnav-section button.off { opacity: 0.45; }
   body.lib-writing #homeLibTagChips, body.lib-writing #homeViewSelect, body.lib-writing #homeNewFolderBtn,
   body.lib-writing #homeNewFileBtn, body.lib-writing #homeLibSortDir, body.lib-writing label:has(> #homeLibSort) { display: none !important; }
+  body.lib-archive #homeNewFolderBtn, body.lib-archive #homeNewFileBtn { display: none !important; }
+  /* Archive view */
+  .archive-section { font-size: calc(11px * var(--ui-scale)); text-transform: uppercase; letter-spacing: 0.06em; color: var(--faint); margin: 14px 0 6px; }
+  .archive-section:first-child { margin-top: 4px; }
+  .archive-folder {
+    display: flex; align-items: center; gap: 8px; padding: 8px 12px; margin: 4px 0; cursor: pointer;
+    border: 1px solid var(--border); border-radius: 8px; background: var(--panel);
+  }
+  .archive-folder:hover { border-color: var(--accent); }
+  .archive-folder .lib-folder-chevron { width: 10px; color: var(--muted); }
+  .archive-folder-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+  .archive-folder-n { color: var(--muted); font-size: calc(12px * var(--ui-scale)); }
+  .archive-restore-btn { padding: 4px 12px; font-size: calc(12px * var(--ui-scale)); }
+  .archive-folder-items { margin: 0 0 8px 22px; }
+  :root[data-style="modern"] .archive-folder { border-radius: var(--radius-sm); background: var(--raised); box-shadow: var(--shadow-sm); }
   .writing-list-bar { display: flex; justify-content: flex-start; margin: 4px 0 12px; }
   .writing-card { position: relative; padding: 12px 14px; margin-bottom: 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--panel); cursor: pointer; }
   .writing-card:hover { border-color: var(--accent); }
@@ -1825,10 +1887,28 @@ addEventListener("pagehide", function () { flushSettings(true); });
         <textarea class="citation-text abstract-textarea" id="abstractTextarea" placeholder="No abstract detected in this PDF - you can write one in."></textarea>
       </div>
 
-      <div class="section-header">
-        <h2 class="section-title">Annotations</h2>
+      <div class="section-header ov-tabs-row">
+        <div class="ov-tabs" role="tablist" aria-label="Overview sections">
+          <button class="ov-tab active" role="tab" data-ovtab="annots">Annotations</button>
+          <button class="ov-tab" role="tab" data-ovtab="cites" title="The works this document cites">Cites <span class="ov-tab-n" id="ovCitesN"></span></button>
+          <button class="ov-tab" role="tab" data-ovtab="citedby" title="The works that cite this document">Cited by <span class="ov-tab-n" id="ovCitedbyN"></span></button>
+        </div>
         <button id="manageColorsBtn" type="button" style="display:none;">Manage colors</button>
+        <span class="ov-refs-tools">
+          <label>Order <select id="refsSort">
+            <option value="author">Author</option>
+            <option value="cited">Most cited</option>
+            <option value="newest">Newest</option>
+            <option value="oldest">Oldest</option>
+          </select></label>
+          <label title="Where the reference lists come from">From <select id="refsSource">
+            <option value="openalex">OpenAlex</option>
+            <option value="crossref">Crossref</option>
+          </select></label>
+          <button class="ref-btn" id="refsRefreshBtn" type="button" title="Look up again (lists are kept for a week)" aria-label="Look up again"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg></button>
+        </span>
       </div>
+      <div id="ovAnnotsPane">
       <div id="notesFilter" class="notes-filter" style="display:none;">
         <span id="notesColorChips" class="notes-filter"></span>
         <span id="notesColorSep" class="filter-sep" style="display:none;"></span>
@@ -1836,6 +1916,12 @@ addEventListener("pagehide", function () { flushSettings(true); });
       </div>
       <input type="text" id="notesSearchInput" class="notes-search" placeholder="Search annotations…" style="display:none;" />
       <div id="notesListArea"></div>
+      </div>
+      <div id="ovRefsPane">
+        <input type="text" id="refsSearchInput" class="notes-search" placeholder="Filter by title, author, journal, year…" />
+        <div id="refsStatus" class="refs-status"></div>
+        <div id="refsList"></div>
+      </div>
       </div>
     </div>
   </div>
@@ -2299,7 +2385,9 @@ function showAlertModal(title, message) {
 // ---- library panel (folder tree) ----
 const libraryPanel = document.getElementById("library");
 
-let libraryItemsCache = [];
+let libraryItemsCache = [];   // the library's PDFs, archived ones left out
+let libraryItemsAll = [];     // every PDF, archived too (for looking one up by hash)
+let archivedFoldersCache = []; // folders archived whole (top ones only)
 let libraryFoldersCache = [];
 // A Set that saves itself to the settings (see lsSet) on every change, so the
 // open/collapsed folders survive reloads. Storage failures are ignored.
@@ -2337,8 +2425,10 @@ async function refreshLibrary() {
     fetch("/api/folders").then(r => r.json()),
     loadWritingList(),
   ]);
-  libraryItemsCache = libData.items || [];
+  libraryItemsAll = libData.items || [];
+  libraryItemsCache = libraryItemsAll.filter(i => !i.archived);
   libraryFoldersCache = folderData.folders || [];
+  archivedFoldersCache = folderData.archived_folders || [];
   if (Array.isArray(folderData.folders)) pruneFolderState(libraryFoldersCache);
   renderLibraryList();
   if (isHomeLibraryTabVisible()) renderLibraryBrowser();
@@ -2748,7 +2838,7 @@ async function confirmDeleteFolder(path, name) {
 
 document.getElementById("newFolderBtn").addEventListener("click", () => promptNewFolder(""));
 // In the home Library tab, a new folder goes inside the folder being viewed.
-function folderForNewThings() { return isWritingSectionFolder(libSelectedFolder) ? "" : (libSelectedFolder || ""); }
+function folderForNewThings() { return isWritingSectionFolder(libSelectedFolder) || libSelectedFolder === ARCHIVE_FOLDER ? "" : (libSelectedFolder || ""); }
 document.getElementById("libFolderNewBtn").addEventListener("click", () => promptNewFolder(folderForNewThings()));
 document.getElementById("homeNewFolderBtn").addEventListener("click", () => promptNewFolder(folderForNewThings()));
 document.getElementById("librarySearchInput").addEventListener("input", () => renderLibraryList());
@@ -2832,7 +2922,7 @@ function docTabLabels(hashes) {
   const base = {}, full = {};
   hashes.forEach(h => {
     if (h.startsWith("w:")) { base[h] = full[h] = (writingById(h.slice(2)) || {}).title || "Untitled"; return; }
-    const item = libraryItemsCache.find(i => i.hash === h) || {};
+    const item = libraryItemsAll.find(i => i.hash === h) || {};
     const m = item.metadata || {};
     const surname = (m.authors && m.authors[0]) ? m.authors[0].trim().split(/\s+/).pop() : "";
     const title = m.title || item.filename || "Document";
@@ -3245,6 +3335,242 @@ document.getElementById("metaAiBtn").addEventListener("click", async () => {
   await saveMetadataNow();
   setMetaSaveStatus(`AI filled ${changed.length} field${changed.length === 1 ? "" : "s"}, check them`);
 });
+
+// ---- Overview sections: Annotations, Cites, Cited by ----
+// Cites / Cited by list what the document cites and the works citing it,
+// from OpenAlex or Crossref (one at a time, picked in the tab bar). Each has
+// an icon saying whether a free copy exists (click: download it into the
+// library, next to this PDF), expands to its abstract, and copies as APA.
+const REF_ICONS = {
+  download: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>`,
+  busy: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9"/></svg>`,
+  inlib: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h10l4 4v12H5z"/><path d="M9 13l2 2 4-4"/></svg>`,
+  locked: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>`,
+  copy: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg>`,
+};
+let ovTab = ["annots", "cites", "citedby"].includes(lsGet("chartae-ov-tab")) ? lsGet("chartae-ov-tab") : "annots";
+let refsSource = lsGet("chartae-refs-source") === "crossref" ? "crossref" : "openalex";
+const refsCache = {};      // "hash|source|kind|doi|title" -> the server's answer
+const refsExpanded = new Set();
+let refsLoadSeq = 0;
+document.getElementById("refsSource").value = refsSource;
+
+function refsSortFor(kind) {
+  return lsGet(`chartae-refs-sort-${kind}`) || (kind === "cites" ? "author" : "cited");
+}
+function refsCacheKey(kind) {
+  const doi = document.getElementById("metaDoi").value.trim().toLowerCase();
+  const title = document.getElementById("metaTitle").value.trim();
+  return [currentHash, refsSource, kind, doi, title].join("|");
+}
+function setOverviewTab(tab) {
+  ovTab = tab;
+  lsSet("chartae-ov-tab", tab);
+  const panel = document.getElementById("notesTabPanel");
+  panel.classList.toggle("ov-refs", tab !== "annots");
+  panel.querySelectorAll(".ov-tab").forEach(b => {
+    b.classList.toggle("active", b.dataset.ovtab === tab);
+    b.setAttribute("aria-selected", b.dataset.ovtab === tab ? "true" : "false");
+  });
+  if (tab !== "annots") {
+    document.getElementById("refsSort").value = refsSortFor(tab);
+    loadReferences(false);
+  }
+}
+document.querySelectorAll("#notesTabPanel .ov-tab").forEach(b =>
+  b.addEventListener("click", () => setOverviewTab(b.dataset.ovtab)));
+document.getElementById("refsSource").addEventListener("change", (e) => {
+  refsSource = e.target.value;
+  lsSet("chartae-refs-source", refsSource);
+  document.getElementById("ovCitesN").textContent = "";
+  document.getElementById("ovCitedbyN").textContent = "";
+  loadReferences(false);
+});
+document.getElementById("refsSort").addEventListener("change", (e) => {
+  lsSet(`chartae-refs-sort-${ovTab}`, e.target.value);
+  renderReferences();
+});
+document.getElementById("refsRefreshBtn").addEventListener("click", () => loadReferences(true));
+document.getElementById("refsSearchInput").addEventListener("input", () => renderReferences());
+
+// a new document: clear the counts, and look its lists up if one is showing
+function refsDocChanged() {
+  document.getElementById("ovCitesN").textContent = "";
+  document.getElementById("ovCitedbyN").textContent = "";
+  document.getElementById("refsSearchInput").value = "";
+  refsExpanded.clear();
+  setOverviewTab(ovTab);
+}
+
+async function loadReferences(refresh) {
+  if (!currentHash || ovTab === "annots") return;
+  const kind = ovTab, key = refsCacheKey(kind), seq = ++refsLoadSeq;
+  const status = document.getElementById("refsStatus");
+  if (!refresh && refsCache[key]) { renderReferences(); return; }
+  status.classList.remove("err");
+  status.textContent = `Looking up ${kind === "cites" ? "the works it cites" : "the works citing it"} in ${refsSource === "openalex" ? "OpenAlex" : "Crossref"}…`;
+  document.getElementById("refsList").innerHTML = "";
+  let data;
+  try {
+    const params = new URLSearchParams({ hash: currentHash, kind, source: refsSource, refresh: refresh ? 1 : 0 });
+    data = await (await fetch(`/api/references?${params}`)).json();
+  } catch (e) {
+    data = { ok: false, error: "Couldn't reach chartae." };
+  }
+  if (seq !== refsLoadSeq) return; // another document, tab or source since
+  refsCache[key] = data;
+  renderReferences();
+}
+
+function refSortValue(rec, sort) {
+  const m = rec.meta || {};
+  if (sort === "cited") return -(rec.cited_by || 0);
+  if (sort === "newest") return -(parseInt(m.year) || 0);
+  if (sort === "oldest") return parseInt(m.year) || 9999;
+  const first = (m.authors && m.authors[0]) || rec.apa || "";
+  return first.trim().split(/\s+/).pop().toLowerCase();
+}
+function refHaystack(rec) {
+  const m = rec.meta || {};
+  return [m.title, (m.authors || []).join(" "), m.journal, m.year, rec.apa].join(" ").toLowerCase();
+}
+function refAuthorsShort(authors) {
+  const sur = (authors || []).map(a => a.trim().split(/\s+/).pop()).filter(Boolean);
+  if (!sur.length) return "";
+  if (sur.length === 1) return sur[0];
+  if (sur.length === 2) return `${sur[0]} & ${sur[1]}`;
+  return `${sur[0]} et al.`;
+}
+function refDoiUrl(doi) { return doi ? (doi.startsWith("http") ? doi : `https://doi.org/${doi}`) : ""; }
+function safeHttpUrl(u) { return typeof u === "string" && /^https?:\/\//i.test(u) ? u : ""; }
+
+function renderReferences() {
+  if (ovTab === "annots") return;
+  const kind = ovTab;
+  const data = refsCache[refsCacheKey(kind)];
+  const status = document.getElementById("refsStatus");
+  const list = document.getElementById("refsList");
+  if (!data) return;
+  list.innerHTML = "";
+  status.classList.toggle("err", !data.ok || !!data.error);
+  if (!data.ok || data.error) { status.textContent = data.error || "Couldn't look this up."; return; }
+  const items = data.items || [];
+  document.getElementById(kind === "cites" ? "ovCitesN" : "ovCitedbyN").textContent = `(${data.total ?? items.length})`;
+  const q = document.getElementById("refsSearchInput").value.trim().toLowerCase();
+  const sort = refsSortFor(kind);
+  const shown = items.map((r, i) => ({ r, i }))
+    .filter(({ r }) => !q || q.split(/\s+/).every(w => refHaystack(r).includes(w)))
+    .sort((a, b) => {
+      const x = refSortValue(a.r, sort), y = refSortValue(b.r, sort);
+      return x < y ? -1 : x > y ? 1 : a.i - b.i;
+    });
+  const free = items.filter(r => r.pdf_url || r.oa_url).length;
+  const inLib = items.filter(r => r.in_library).length;
+  let msg = items.length
+    ? `${items.length}${data.total > items.length ? ` of ${data.total}` : ""} works · ${free} with a free copy · ${inLib} in your library`
+    : (kind === "cites" ? "No references found." : "No citing works found.");
+  if (data.note) msg += ` · ${data.note}`;
+  if (q && items.length) msg = `${shown.length} shown · ` + msg;
+  status.textContent = msg;
+  shown.forEach(({ r }) => list.appendChild(renderReferenceItem(r, kind)));
+}
+
+function refAvailButton(rec) {
+  if (rec.in_library) return `<button class="ref-btn inlib" data-ref-open title="In your library - open it" aria-label="Open in library">${REF_ICONS.inlib}</button>`;
+  if (rec.pdf_url || rec.oa_url) return `<button class="ref-btn avail" data-ref-get title="A free copy exists - download it and add it to the library" aria-label="Download and add to library">${REF_ICONS.download}</button>`;
+  return `<button class="ref-btn" disabled title="No free copy found" aria-label="No free copy found">${REF_ICONS.locked}</button>`;
+}
+
+function renderReferenceItem(rec, kind) {
+  const m = rec.meta || {};
+  const id = m.doi || m.openalex_id || rec.apa;
+  const el = document.createElement("div");
+  el.className = "ref-item";
+  const open = refsExpanded.has(id);
+  const title = m.title || rec.apa || "Untitled";
+  const sub = [
+    [refAuthorsShort(m.authors), m.year ? `(${m.year})` : ""].filter(Boolean).join(" "),
+    m.journal,
+    rec.cited_by != null ? `cited ${rec.cited_by}×` : "",
+  ].filter(Boolean).join(" · ");
+  el.innerHTML = `
+    <div class="ref-row" aria-expanded="${open}">
+      <span class="ref-chevron">${open ? "▾" : "▸"}</span>
+      <div class="ref-main">
+        <div class="ref-title">${escapeHtml(title)}</div>
+        ${sub && m.title ? `<div class="ref-sub">${escapeHtml(sub)}</div>` : ""}
+      </div>
+      <span class="ref-actions">
+        ${refAvailButton(rec)}
+        <button class="ref-btn" data-ref-copy title="Copy the reference (APA)" aria-label="Copy reference">${REF_ICONS.copy}</button>
+      </span>
+    </div>
+    <div class="ref-detail" ${open ? "" : "hidden"}></div>`;
+  const detail = el.querySelector(".ref-detail");
+  const fillDetail = () => {
+    const doiUrl = safeHttpUrl(refDoiUrl(m.doi));
+    const oaUrl = safeHttpUrl(rec.oa_url) || safeHttpUrl(rec.pdf_url);
+    detail.innerHTML = `
+      <div class="ref-abstract ${rec.abstract ? "" : "none"}">${escapeHtml(rec.abstract || "No abstract available.")}</div>
+      ${m.title ? `<div class="ref-sub" style="margin-top:8px">${escapeHtml(rec.apa)}</div>` : ""}
+      <div class="ref-links">
+        ${doiUrl ? `<a href="${escapeHtml(doiUrl)}" target="_blank" rel="noopener noreferrer">Publisher page</a>` : ""}
+        ${oaUrl ? `<a href="${escapeHtml(oaUrl)}" target="_blank" rel="noopener noreferrer">Free copy</a>` : ""}
+      </div>`;
+  };
+  if (open) fillDetail();
+  el.querySelector(".ref-row").addEventListener("click", (e) => {
+    if (e.target.closest(".ref-actions")) return;
+    const nowOpen = detail.hidden;
+    detail.hidden = !nowOpen;
+    el.querySelector(".ref-chevron").textContent = nowOpen ? "▾" : "▸";
+    el.querySelector(".ref-row").setAttribute("aria-expanded", nowOpen);
+    if (nowOpen) { refsExpanded.add(id); fillDetail(); } else refsExpanded.delete(id);
+  });
+  el.querySelector("[data-ref-copy]").addEventListener("click", (e) => copyToClipboard(rec.apa, e.currentTarget));
+  const openBtn = el.querySelector("[data-ref-open]");
+  if (openBtn) openBtn.addEventListener("click", () => selectDoc(rec.in_library));
+  const getBtn = el.querySelector("[data-ref-get]");
+  if (getBtn) getBtn.addEventListener("click", () => importReference(rec, el, getBtn));
+  return el;
+}
+
+async function importReference(rec, el, btn) {
+  if (btn.classList.contains("busy")) return;
+  btn.classList.add("busy");
+  btn.innerHTML = REF_ICONS.busy;
+  btn.title = "Downloading…";
+  el.querySelector(".ref-err")?.remove();
+  const docItem = libraryItemsAll.find(i => i.hash === currentHash);
+  let r;
+  try {
+    r = await (await fetch("/api/references/import", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ meta: rec.meta, pdf_url: rec.pdf_url, oa_url: rec.oa_url, folder: (docItem && docItem.folder) || "" }),
+    })).json();
+  } catch (e) {
+    r = { ok: false, error: "Couldn't reach chartae." };
+  }
+  btn.classList.remove("busy");
+  if (!r.ok) {
+    btn.innerHTML = REF_ICONS.download;
+    btn.title = "A free copy exists - download it and add it to the library";
+    const err = document.createElement("div");
+    err.className = "ref-err";
+    const link = safeHttpUrl(rec.oa_url) || safeHttpUrl(rec.pdf_url);
+    err.innerHTML = escapeHtml(r.error || "Download failed.") +
+      (link ? ` <a href="${escapeHtml(link)}" target="_blank" rel="noopener noreferrer">Open the free copy</a>` : "");
+    (el.querySelector(".ref-detail:not([hidden])") || el.querySelector(".ref-main")).appendChild(err);
+    return;
+  }
+  // the same work may sit in the other list too
+  Object.values(refsCache).forEach(d => (d.items || []).forEach(x => {
+    if (x === rec || (rec.meta.doi && x.meta.doi && x.meta.doi.toLowerCase() === rec.meta.doi.toLowerCase())) x.in_library = r.hash;
+  }));
+  flashStatus(`Added to the library: ${r.filename}`);
+  await refreshLibrary();
+  renderReferences();
+}
 
 async function loadMetadata() {
   clearTimeout(metadataSaveTimer);
@@ -4431,7 +4757,7 @@ const sideAnnotationsPanel = createAnnotationsPanel({
 // A writing's side panel: every highlight in the library, a heading per PDF;
 // clicking one (or ❝) copies it into the document with its citation.
 function libNoteGroupLabel(note) {
-  const item = libraryItemsCache.find(i => i.hash === note.hash);
+  const item = libraryItemsAll.find(i => i.hash === note.hash);
   const m = (item && item.metadata) || {};
   const surname = (m.authors && m.authors[0]) ? m.authors[0].trim().split(/\s+/).pop() : "";
   const title = m.title || (item && item.filename) || note.filename || "Document";
@@ -4698,7 +5024,7 @@ async function saveReadingNotesNow(hashOverride) {
       body: JSON.stringify({ hash: targetHash, text }),
     });
     // keep the library's automatic Notes tag in step without a reload
-    const libItem = libraryItemsCache.find(i => i.hash === targetHash);
+    const libItem = libraryItemsAll.find(i => i.hash === targetHash);
     if (libItem) {
       const had = itemHasReadingNotes(libItem);
       libItem.reading_notes = text;
@@ -5287,7 +5613,7 @@ function citedLibraryItems(text) {
     const t = matchCitationTarget(citationSurname(m[1]), m[2].slice(0, 4), null);
     if (t) hashes.add(t.hash);
   }
-  return [...hashes].map(h => libraryItemsCache.find(i => i.hash === h)).filter(Boolean);
+  return [...hashes].map(h => libraryItemsAll.find(i => i.hash === h)).filter(Boolean);
 }
 // The stored APA reference, with the journal and volume (or a book's title) in italics.
 function apaReferenceMarkdown(item) {
@@ -5482,7 +5808,7 @@ document.getElementById("readingNotesTextarea").addEventListener("input", () => 
 // it is added at the end of the notes.
 // "Kennedy, 2005" / "Smith & Jones, 2010" / "Smith et al., 2010" for a library PDF.
 function noteCitationPrefix(hash) {
-  const item = libraryItemsCache.find(i => i.hash === hash);
+  const item = libraryItemsAll.find(i => i.hash === hash);
   const m = (item && item.metadata) || {};
   const sur = (m.authors || []).map(a => a.trim().split(/\s+/).pop()).filter(Boolean);
   const year = (m.year || "").toString().slice(0, 4);
@@ -7827,7 +8153,7 @@ function setLibSelectedFolder(path) {
 // lists every PDF with reading notes (it can be hidden); "My documents"
 // holds Markdown documents of your own, tied to no PDF, which open in the
 // same editor as reading notes. Both are pseudo-folders of the folder panel.
-const READING_FOLDER = "::reading-notes", WRITING_FOLDER = "::writing";
+const READING_FOLDER = "::reading-notes", WRITING_FOLDER = "::writing", ARCHIVE_FOLDER = "::archive";
 function isWritingSectionFolder(path) { return path === READING_FOLDER || path === WRITING_FOLDER; }
 let showReadingFolder = lsGet("chartae-show-reading-folder") !== "0";
 let writingCache = [], writingLoaded = false;
@@ -8008,7 +8334,10 @@ function renderWritingList(drop) {
     drop.appendChild(empty);
     return;
   }
-  items.forEach(w => {
+  items.forEach(w => drop.appendChild(renderWritingCard(w)));
+}
+// One of my documents, as a card (My documents, and the Archive view)
+function renderWritingCard(w) {
     const card = document.createElement("div");
     card.className = "writing-card";
     const words = w.words || 0;
@@ -8018,6 +8347,7 @@ function renderWritingList(drop) {
       ${w.snippet ? `<div class="writing-card-snippet">${escapeHtml(w.snippet)}</div>` : ""}
       <span class="writing-card-btns">
         <button class="libbrowse-tag-btn" data-rename title="Rename">✎</button>
+        ${archiveButtonHtml(w)}
         <button class="libbrowse-tag-btn libbrowse-del-btn" data-delete title="Delete">✕</button>
       </span>`;
     iconsToMenu(card.querySelector(".writing-card-btns"), card);
@@ -8028,11 +8358,25 @@ function renderWritingList(drop) {
       if (t != null) renameWriting(w.id, t);
     });
     card.querySelector("[data-delete]").addEventListener("click", e => { e.stopPropagation(); deleteWriting(w.id); });
-    drop.appendChild(card);
-  });
+    card.querySelector("[data-archive-btn]").addEventListener("click", e => { e.stopPropagation(); setWritingArchived(w.id, !w.archived); });
+    return card;
+}
+async function setWritingArchived(id, archived) {
+  const r = await (await fetch(`/api/writing/${id}`, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ archived }),
+  })).json();
+  if (r.ok) {
+    const i = writingCache.findIndex(x => x.id === id);
+    if (i >= 0) writingCache[i] = r.item;
+  }
+  if (isHomeLibraryTabVisible()) renderLibraryBrowser();
+  flashStatus(archived ? "Archived - it's under Archive in the folder panel" : "Restored");
+}
+function archivedWritings() {
+  return writingCache.filter(w => w.archived && (!libSearchQuery || fuzzyMatch(libSearchQuery, (w.title || "") + " " + (w.snippet || ""))));
 }
 function writingShownItems() {
-  return writingCache.filter(w => !libSearchQuery || fuzzyMatch(libSearchQuery, (w.title || "") + " " + (w.snippet || "")));
+  return writingCache.filter(w => !w.archived).filter(w => !libSearchQuery || fuzzyMatch(libSearchQuery, (w.title || "") + " " + (w.snippet || "")));
 }
 
 // Whether a PDF belongs in the folder being viewed. A folder shows its own
@@ -8241,8 +8585,9 @@ function renderLibraryBrowserTree() {
   if (!libraryItemsCache.length && !libraryFoldersCache.length) return;
   renderLibTagChips();
   const tree = buildLibraryTree(libraryFoldersCache, libraryItemsCache);
-  const special = isWritingSectionFolder(libSelectedFolder);
+  const special = isWritingSectionFolder(libSelectedFolder) || libSelectedFolder === ARCHIVE_FOLDER;
   document.body.classList.toggle("lib-writing", libSelectedFolder === WRITING_FOLDER);
+  document.body.classList.toggle("lib-archive", libSelectedFolder === ARCHIVE_FOLDER);
   const node = special ? null : libSelectedFolder ? findLibraryNode(tree, libSelectedFolder) : tree;
   if (!node && !special) setLibSelectedFolder(null); // the folder was deleted or renamed elsewhere
   renderLibFolderNav(tree);
@@ -8256,6 +8601,11 @@ function renderLibraryBrowserTree() {
     renderWritingList(drop);
     container.appendChild(drop);
     askContextChanged();
+    return;
+  }
+  if (libSelectedFolder === ARCHIVE_FOLDER) {
+    renderArchiveView(drop);
+    container.appendChild(drop);
     return;
   }
   if (!special) wireFolderDropTarget(drop, libSelectedFolder || "");
@@ -8343,6 +8693,14 @@ function renderLibFolderNav(tree) {
     nav.appendChild(renderLibNavRow({ label: "Reading notes", path: READING_FOLDER, count: withNotes, icon: NOTES_FOLDER_ICON }));
   }
   nav.appendChild(renderLibNavRow({ label: "My documents", path: WRITING_FOLDER, count: writingShownItems().length, icon: WRITING_FOLDER_ICON }));
+  // Archive: only once something is archived (or while it's open)
+  const archivedN = archivedFoldersCache.length + archivedLooseItems().length + writingCache.filter(w => w.archived).length;
+  if (archivedN || libSelectedFolder === ARCHIVE_FOLDER) {
+    const sep = document.createElement("div");
+    sep.className = "libnav-sep";
+    nav.appendChild(sep);
+    nav.appendChild(renderLibNavRow({ label: "Archive", path: ARCHIVE_FOLDER, count: archivedN, icon: ARCHIVE_ICON }));
+  }
   nav.scrollTop = scroll;
 }
 
@@ -8373,6 +8731,7 @@ function renderLibNavFolderRow(child, depth, open) {
     <span class="lib-folder-actions">
       <button class="folder-add-btn" title="New subfolder" aria-label="New subfolder">+</button>
       <button class="folder-rename-btn" title="Rename folder" aria-label="Rename folder">✎</button>
+      <button class="folder-archive-btn" title="Archive folder" aria-label="Archive folder">⤓</button>
       <button class="folder-delete-btn folder-del" title="Delete folder" aria-label="Delete folder">✕</button>
     </span>`;
   row.querySelector(".lib-folder-actions").setAttribute("draggable", "false");
@@ -8389,6 +8748,7 @@ function renderLibNavFolderRow(child, depth, open) {
   });
   row.querySelector(".folder-add-btn").addEventListener("click", (e) => { e.stopPropagation(); promptNewFolder(child.path); });
   row.querySelector(".folder-rename-btn").addEventListener("click", (e) => { e.stopPropagation(); promptRenameFolder(child.path, child.name); });
+  row.querySelector(".folder-archive-btn").addEventListener("click", (e) => { e.stopPropagation(); setFolderArchived(child.path, true); });
   row.querySelector(".folder-delete-btn").addEventListener("click", (e) => { e.stopPropagation(); confirmDeleteFolder(child.path, child.name); });
   row.addEventListener("dragstart", (e) => {
     e.dataTransfer.setData("application/x-pnotes-folder", child.path);
@@ -8404,9 +8764,111 @@ function renderLibNavFolderRow(child, depth, open) {
   return row;
 }
 
+// ---- archive: folders and PDFs set aside without deleting anything ----
+const ARCHIVE_ICON = `<svg class="libbrowse-folder-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="5" rx="1" fill="currentColor" fill-opacity="0.22"/><path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9M10 13h4"/></svg>`;
+function inArchivedFolder(folder) {
+  folder = folder || "";
+  return !!folder && archivedFoldersCache.some(a => folder === a || folder.startsWith(a + "/"));
+}
+// archived PDFs not inside an archived folder (those are listed with their folder)
+function archivedLooseItems() {
+  return libraryItemsAll.filter(i => i.archived && !inArchivedFolder(i.folder));
+}
+async function setDocArchived(hash, archived) {
+  await fetch(`/api/library/${hash}/archive`, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ archived }),
+  });
+  await refreshLibrary();
+  flashStatus(archived ? "Archived - it's under Archive in the folder panel" : "Restored");
+}
+async function setFolderArchived(path, archived) {
+  const r = await (await fetch("/api/folders/archive", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path, archived }),
+  })).json();
+  if (archived && libSelectedFolder && (libSelectedFolder === path || libSelectedFolder.startsWith(path + "/"))) {
+    const parent = path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : null;
+    setLibSelectedFolder(parent);
+  }
+  await refreshLibrary();
+  const n = r.documents || 0;
+  flashStatus((archived ? "Archived" : "Restored") + ` ${path.split("/").pop()}` + (n ? ` (${n} PDF${n === 1 ? "" : "s"})` : ""));
+}
+// The menu entry on every PDF: Archive, or Restore for an archived one
+function archiveButtonHtml(item) {
+  return item.archived
+    ? `<button class="libbrowse-tag-btn" data-archive-btn title="Restore to the library" data-menu-label="Restore">↺</button>`
+    : `<button class="libbrowse-tag-btn" data-archive-btn title="Archive (out of the library until restored)" data-menu-label="Archive">⤓</button>`;
+}
+function wireArchiveButton(el, item) {
+  const b = el.querySelector("[data-archive-btn]");
+  if (b) b.addEventListener("click", e => { e.stopPropagation(); setDocArchived(item.hash, !item.archived); });
+}
+const archiveOpenFolders = new Set();
+function renderArchiveView(drop) {
+  const folders = archivedFoldersCache;
+  const loose = archivedLooseItems().filter(libItemVisible).sort(compareLibItems);
+  const writings = archivedWritings();
+  if (!folders.length && !loose.length && !writings.length) {
+    drop.innerHTML = `<div class="libbrowse-empty">Nothing archived. Use Archive in the ⋯ menu of a PDF, a folder or one of your documents to set it aside.</div>`;
+    return;
+  }
+  const section = (label) => {
+    const h = document.createElement("div");
+    h.className = "archive-section";
+    h.textContent = label;
+    drop.appendChild(h);
+  };
+  if (folders.length) {
+    section("Folders");
+    folders.forEach(path => {
+      const items = libraryItemsAll.filter(i => { const f = i.folder || ""; return f === path || f.startsWith(path + "/"); });
+      const open = archiveOpenFolders.has(path);
+      const row = document.createElement("div");
+      row.className = "archive-folder";
+      row.innerHTML = `<span class="lib-folder-chevron ${open ? "open" : ""}">${items.length ? "▸" : ""}</span>${FOLDER_ICON}
+        <span class="archive-folder-name">${escapeHtml(path)}</span>
+        <span class="archive-folder-n">${items.length} PDF${items.length === 1 ? "" : "s"}</span>
+        <button class="archive-restore-btn">Restore</button>`;
+      row.querySelector(".archive-restore-btn").addEventListener("click", e => { e.stopPropagation(); setFolderArchived(path, false); });
+      row.addEventListener("click", () => {
+        if (!items.length) return;
+        if (open) archiveOpenFolders.delete(path); else archiveOpenFolders.add(path);
+        renderLibraryBrowserTree();
+      });
+      drop.appendChild(row);
+      if (open) {
+        const list = document.createElement("div");
+        list.className = "archive-folder-items";
+        items.sort(compareLibItems).forEach(item => list.appendChild(renderLibraryCompactRow(item, 0)));
+        drop.appendChild(list);
+      }
+    });
+  }
+  if (loose.length) {
+    section("PDFs");
+    if (libraryView === "thumbs") {
+      const grid = document.createElement("div");
+      grid.className = "libbrowse-thumb-grid";
+      loose.forEach(item => grid.appendChild(renderLibraryThumb(item)));
+      drop.appendChild(grid);
+    } else loose.forEach(item => drop.appendChild(renderLibraryCard(item, 0)));
+  }
+  if (writings.length) {
+    section("My documents");
+    writings.forEach(w => drop.appendChild(renderWritingCard(w)));
+  }
+}
+
 // Above the documents: breadcrumbs to the folder being viewed, and its subfolders.
 function renderLibFolderHeader(tree, node) {
   const el = document.getElementById("libFolderHeader");
+  if (libSelectedFolder === ARCHIVE_FOLDER) {
+    const n = archivedFoldersCache.length + archivedLooseItems().length + archivedWritings().length;
+    el.innerHTML = `<div class="libhome-crumbs"><button data-all="1">All documents</button><span class="sep">›</span><span>Archive</span><span class="n">${n} item${n === 1 ? "" : "s"}</span></div>
+      <div class="libhome-filter-note">Archived folders, PDFs and documents are out of the library, All annotations and the Graph until you restore them. Nothing is deleted.</div>`;
+    el.querySelector("button[data-all]").addEventListener("click", () => selectLibFolder(null));
+    return;
+  }
   if (isWritingSectionFolder(libSelectedFolder)) {
     const isW = libSelectedFolder === WRITING_FOLDER;
     const n = isW ? writingShownItems().length : libShownItems().length;
@@ -8536,7 +8998,8 @@ function renderLibraryCompactRow(item, depth) {
     <span class="libbrowse-row-btns">
       ${copyRefButtonHtml(meta)}
       <button class="libbrowse-tag-btn" title="Edit tags" data-tag-btn>#</button>
-      <button class="libbrowse-tag-btn libbrowse-del-btn" title="Delete this PDF from your library" data-menu-label="Delete from library">✕</button>
+      ${archiveButtonHtml(item)}
+        <button class="libbrowse-tag-btn libbrowse-del-btn" title="Delete this PDF from your library" data-menu-label="Delete from library">✕</button>
     </span>
   `;
   iconsToMenu(row.querySelector(".libbrowse-row-btns"), row);
@@ -8553,6 +9016,7 @@ function renderLibraryCompactRow(item, depth) {
     deleteDoc(item.hash, title);
   });
   wireCopyRefButton(row, meta);
+  wireArchiveButton(row, item);
   row.addEventListener("dragstart", (e) => {
     e.dataTransfer.setData("application/x-pnotes-hash", item.hash);
     e.dataTransfer.effectAllowed = "move";
@@ -8581,6 +9045,7 @@ function renderLibraryThumb(item) {
       <span class="libbrowse-thumb-btns">
         ${copyRefButtonHtml(meta)}
         <button class="libbrowse-tag-btn" title="Edit tags" data-tag-btn>#</button>
+        ${archiveButtonHtml(item)}
         <button class="libbrowse-tag-btn libbrowse-del-btn" title="Delete this PDF from your library" data-menu-label="Delete from library">✕</button>
       </span>
     </div>
@@ -8604,6 +9069,7 @@ function renderLibraryThumb(item) {
     deleteDoc(item.hash, title);
   });
   wireCopyRefButton(card, meta);
+  wireArchiveButton(card, item);
   card.addEventListener("dragstart", (e) => {
     e.dataTransfer.setData("application/x-pnotes-hash", item.hash);
     e.dataTransfer.effectAllowed = "move";
@@ -8637,6 +9103,7 @@ function renderLibraryCard(item, depth) {
       <span class="libbrowse-card-btns">
         ${copyRefButtonHtml(meta)}
         <button class="libbrowse-tag-btn" title="Edit tags" data-tag-btn>#</button>
+        ${archiveButtonHtml(item)}
         <button class="libbrowse-tag-btn libbrowse-del-btn" title="Delete this PDF from your library" data-menu-label="Delete from library">✕</button>
       </span>
     </div>
@@ -8661,6 +9128,7 @@ function renderLibraryCard(item, depth) {
     deleteDoc(item.hash, title);
   });
   wireCopyRefButton(card, meta);
+  wireArchiveButton(card, item);
   card.addEventListener("dragstart", (e) => {
     e.dataTransfer.setData("application/x-pnotes-hash", item.hash);
     e.dataTransfer.effectAllowed = "move";
@@ -8740,6 +9208,7 @@ async function openCurrentDoc() {
   loadReadingNotes(); // same - the textarea doesn't block the rest of the page
   await loadAndRenderNotes();
   await refreshLibrary();
+  refsDocChanged();
 }
 
 // ---- Manage tags (header # button): change a tag's color, or rename it
@@ -8990,7 +9459,7 @@ function colorName(hex) {
 }
 
 function libTitleFor(hash) {
-  const item = libraryItemsCache.find(it => it.hash === hash);
+  const item = libraryItemsAll.find(it => it.hash === hash);
   return item ? ((item.metadata && item.metadata.title) || item.filename) : "";
 }
 
@@ -9008,7 +9477,7 @@ async function buildAskContext(scope, labelOnly) {
     const all = libraryItemsCache;
     const items = libShownItems();
     const where = libSelectedFolder === null ? "Library" : libSelectedFolder === "" ? "Library · Unfiled"
-      : libSelectedFolder === READING_FOLDER ? "Library · With reading notes" : libSelectedFolder === WRITING_FOLDER ? "Library" : `Library · ${libSelectedFolder}`;
+      : libSelectedFolder === READING_FOLDER ? "Library · With reading notes" : libSelectedFolder === WRITING_FOLDER || libSelectedFolder === ARCHIVE_FOLDER ? "Library" : `Library · ${libSelectedFolder}`;
     const label = where + " · " + (items.length === all.length ? `${all.length} articles` : `${items.length} of ${all.length} articles`);
     if (labelOnly) return { label };
     if (all.some(it => !(it.hash in libAbstracts))) {

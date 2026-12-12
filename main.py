@@ -205,6 +205,29 @@ def save_folders(data_dir: Path, folders: list):
     (data_dir / "folders.json").write_text(json.dumps(sorted(set(folders)), indent=2))
 
 
+# Archived folders: archived_folders.json lists the folders archived whole
+# (each with everything under it). Their PDFs carry "archived": true too, so
+# a folder's path and its documents stay as they were and restoring puts
+# everything back where it was.
+def load_archived_folders(data_dir: Path) -> list:
+    path = data_dir / "archived_folders.json"
+    try:
+        return json.loads(path.read_text()) if path.exists() else []
+    except Exception:
+        return []
+
+
+def save_archived_folders(data_dir: Path, folders: list):
+    path = data_dir / "archived_folders.json"
+    tmp = path.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(sorted(set(folders)), indent=2, ensure_ascii=False))
+    tmp.replace(path)
+
+
+def folder_is_under(path: str, root: str) -> bool:
+    return path == root or path.startswith(root + FOLDER_SEP)
+
+
 def all_folder_paths(data_dir: Path, manifest: Optional[dict] = None) -> list:
     """Explicit folders plus anything implicitly referenced by a PDF's
     folder field (and its ancestors), so a folder always shows up even
@@ -1108,7 +1131,7 @@ def build_citation_index(manifest: dict, exclude_hash: str = None) -> dict:
         if not meta.get("found"):
             continue
         authors = meta.get("authors") or []
-        year = (meta.get("year") or "").strip()
+        year = str(meta.get("year") or "").strip()
         if not authors or not authors[0] or not year:
             continue
         surname = authors[0].split()[-1].lower()
@@ -1886,10 +1909,79 @@ async def api_delete(file_hash: str):
 
 @app.get("/api/folders")
 def api_get_folders():
+    """The library's folders (archived ones left out), plus the archived
+    folders themselves (only the top ones: a subfolder of an archived
+    folder goes with it)."""
     data_dir = get_data_dir()
     if data_dir is None:
-        return {"folders": []}
-    return {"folders": all_folder_paths(data_dir)}
+        return {"folders": [], "archived_folders": []}
+    archived = load_archived_folders(data_dir)
+    folders = [f for f in all_folder_paths(data_dir) if not any(folder_is_under(f, a) for a in archived)]
+    top = [a for a in archived if not any(a != b and folder_is_under(a, b) for b in archived)]
+    return {"folders": folders, "archived_folders": sorted(top)}
+
+
+@app.post("/api/folders/archive")
+async def api_archive_folder(payload: dict):
+    """Archive (archived: true) or restore a folder, its subfolders and
+    every PDF in them."""
+    data_dir = get_data_dir()
+    if data_dir is None:
+        return JSONResponse({"ok": False, "error": "data_dir not configured"}, status_code=400)
+    payload = payload or {}
+    path = normalize_folder_path(payload.get("path"))
+    if not path:
+        return JSONResponse({"ok": False, "error": "path is required"}, status_code=400)
+    archive = bool(payload.get("archived", True))
+    archived = [a for a in load_archived_folders(data_dir) if not folder_is_under(a, path)]
+    if archive:
+        archived.append(path)
+        # keep the folder (and its subfolders) known even once it's empty of live PDFs
+        folders = set(load_folders(data_dir))
+        folders.update(folder_ancestors(path))
+        save_folders(data_dir, list(folders))
+    else:
+        # restoring a folder inside an archived one brings its parents back too
+        archived = [a for a in archived if not folder_is_under(path, a)]
+    save_archived_folders(data_dir, archived)
+    manifest = load_manifest(data_dir)
+    now = datetime.datetime.now().isoformat(timespec="seconds")
+    n = 0
+    for entry in manifest.values():
+        if folder_is_under(normalize_folder_path(entry.get("folder")), path):
+            if archive and not entry.get("archived"):
+                entry["archived"] = now
+                n += 1
+            elif not archive and entry.get("archived"):
+                entry.pop("archived", None)
+                n += 1
+    if n:
+        save_manifest(data_dir, manifest)
+    return {"ok": True, "documents": n}
+
+
+@app.post("/api/library/{file_hash}/archive")
+async def api_archive_document(file_hash: str, payload: dict):
+    """Archive (archived: true) or restore one PDF. Restoring one whose
+    folder is archived brings that folder back (with just this PDF)."""
+    data_dir = get_data_dir()
+    if data_dir is None:
+        return JSONResponse({"ok": False, "error": "data_dir not configured"}, status_code=400)
+    manifest = load_manifest(data_dir)
+    entry = manifest.get(file_hash)
+    if entry is None:
+        return JSONResponse({"ok": False, "error": "unknown document"}, status_code=404)
+    if bool((payload or {}).get("archived", True)):
+        entry["archived"] = datetime.datetime.now().isoformat(timespec="seconds")
+    else:
+        entry.pop("archived", None)
+        folder = normalize_folder_path(entry.get("folder"))
+        archived = load_archived_folders(data_dir)
+        keep = [a for a in archived if not (folder and folder_is_under(folder, a))]
+        if keep != archived:
+            save_archived_folders(data_dir, keep)
+    save_manifest(data_dir, manifest)
+    return {"ok": True}
 
 
 @app.post("/api/folders")
@@ -2460,7 +2552,7 @@ def api_citation_index():
         if not meta.get("found"):
             continue
         authors = meta.get("authors") or []
-        year = (meta.get("year") or "").strip()
+        year = str(meta.get("year") or "").strip()
         if not authors or not authors[0] or not year:
             continue
         surname = authors[0].split()[-1]
@@ -2498,6 +2590,10 @@ def api_graph():
     nodes, edges = [], []
     dirty = False
     for h, entry in manifest.items():
+        if entry.get("archived"):  # out of the graph, but keep its scan
+            if h in cache:
+                new_cache[h] = cache[h]
+            continue
         meta = entry.get("metadata") or {}
         nodes.append({
             "hash": h,
@@ -2609,6 +2705,367 @@ def api_graph_cited_by():
         except Exception:
             pass
     return {"counts": {h: v["n"] for h, v in cache.items() if h in manifest}}
+
+
+# ---------- citations of a document: what it cites, and who cites it ----------
+# Collected from one source, chosen in the Overview tab: OpenAlex (references
+# and citing works both from OpenAlex) or Crossref (the reference list
+# deposited with Crossref; citing works from OpenCitations' index of Crossref
+# DOIs, their records from Crossref). Whether a free copy exists comes from
+# OpenAlex's open-access data in both cases. Lists are cached per document in
+# <data>/references/ for a week.
+
+REFS_MAX_AGE = datetime.timedelta(days=7)
+REFS_LIMIT = 200         # citing works: the most cited ones
+REFS_CITES_LIMIT = 1000  # a reference list: all of it, short of a huge one
+OPENCITATIONS_URL = "https://api.opencitations.net/index/v2/citations/doi:"
+OA_REF_SELECT = ("id,doi,display_name,publication_year,type,authorships,primary_location,biblio,"
+                 "open_access,best_oa_location,abstract_inverted_index,cited_by_count,referenced_works")
+
+
+def _openalex_abstract(inv: Optional[dict]) -> str:
+    if not inv:
+        return ""
+    words = sorted((i, w) for w, idxs in inv.items() for i in idxs)
+    return " ".join(w for _, w in words)
+
+
+def _jats_to_text(text: str) -> str:
+    text = re.sub(r"<jats:title>.*?</jats:title>", " ", text or "", flags=re.S | re.I)
+    text = re.sub(r"<[^>]+>", " ", text)
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def _title_close(a: str, b: str) -> bool:
+    import difflib
+    norm = lambda t: re.sub(r"[^a-z0-9]+", " ", (t or "").lower()).strip()
+    return difflib.SequenceMatcher(None, norm(a), norm(b)).ratio() > 0.85
+
+
+def _ref_record(meta: dict, abstract: str = "", text: str = "") -> dict:
+    """One entry of a list: its metadata, APA reference (or the raw reference
+    text when nothing better is known) and abstract."""
+    meta = {k: meta.get(k) for k in ("type", "title", "authors", "editors", "year", "journal", "doi",
+                                     "volume", "issue", "first_page", "last_page", "publisher",
+                                     "url", "openalex_id")}
+    meta["doi"] = clean_doi(meta.get("doi") or "")
+    for k, v in list(meta.items()):
+        if v is None:
+            meta[k] = [] if k in ("authors", "editors") else ""
+    apa = build_apa(dict(EMPTY_METADATA, **meta)) if (meta.get("title") and meta.get("authors")) else ""
+    return {"meta": meta, "apa": apa or text or meta.get("title") or "", "abstract": abstract,
+            "pdf_url": "", "oa_url": "", "is_oa": False, "cited_by": None}
+
+
+def _oa_fields(work: dict) -> dict:
+    best = work.get("best_oa_location") or {}
+    oa = work.get("open_access") or {}
+    return {"pdf_url": best.get("pdf_url") or "",
+            "oa_url": best.get("landing_page_url") or oa.get("oa_url") or "",
+            "is_oa": bool(oa.get("is_oa"))}
+
+
+def _ref_from_openalex(work: dict) -> dict:
+    rec = _ref_record(metadata_from_openalex(work), _openalex_abstract(work.get("abstract_inverted_index")))
+    rec.update(_oa_fields(work))
+    rec["cited_by"] = work.get("cited_by_count")
+    return rec
+
+
+def _openalex_get(params: dict) -> dict:
+    resp = requests.get(OPENALEX_URL, params=params, timeout=15)
+    resp.raise_for_status()
+    return resp.json()
+
+
+def _openalex_batch(field: str, keys: list, select: str = OA_REF_SELECT) -> dict:
+    """OpenAlex works by id ("openalex") or DOI ("doi"), 50 per request,
+    keyed by the bare id / lowercase DOI."""
+    found = {}
+    for i in range(0, len(keys), 50):
+        chunk = keys[i:i + 50]
+        try:
+            results = _openalex_get({"filter": f"{field}:" + "|".join(chunk), "select": select,
+                                     "per-page": 50}).get("results", [])
+        except Exception:
+            continue
+        for w in results:
+            key = (w.get("id") or "").rsplit("/", 1)[-1] if field == "openalex" else clean_doi(w.get("doi") or "").lower()
+            found[key] = w
+    return found
+
+
+def _crossref_batch(dois: list) -> dict:
+    """Crossref records by DOI (lowercase), 50 per request."""
+    found = {}
+    for i in range(0, len(dois), 50):
+        chunk = dois[i:i + 50]
+        try:
+            resp = requests.get(CROSSREF_URL, params={"filter": ",".join(f"doi:{d}" for d in chunk),
+                                                      "rows": len(chunk)}, timeout=20)
+            resp.raise_for_status()
+            items = resp.json().get("message", {}).get("items", [])
+        except Exception:
+            continue
+        for it in items:
+            found[(it.get("DOI") or "").lower()] = it
+    return found
+
+
+def _add_oa_from_openalex(records: list):
+    dois = [r["meta"]["doi"].lower() for r in records if r["meta"].get("doi")]
+    works = _openalex_batch("doi", dois, "id,doi,open_access,best_oa_location,cited_by_count")
+    for r in records:
+        w = works.get((r["meta"].get("doi") or "").lower())
+        if w:
+            r.update(_oa_fields(w))
+            r["meta"]["openalex_id"] = r["meta"].get("openalex_id") or w.get("id") or ""
+            if r.get("cited_by") is None:
+                r["cited_by"] = w.get("cited_by_count")
+
+
+def _find_openalex_work(meta: dict) -> Optional[dict]:
+    oa = (meta.get("openalex_id") or "").rstrip("/").rsplit("/", 1)[-1]
+    sel = {"select": OA_REF_SELECT}
+    try:
+        if re.fullmatch(r"W\d+", oa):
+            resp = requests.get(f"{OPENALEX_URL}/{oa}", params=sel, timeout=15)
+            if resp.status_code == 200:
+                return resp.json()
+        doi = clean_doi(meta.get("doi") or "")
+        if doi:
+            resp = requests.get(f"{OPENALEX_URL}/https://doi.org/{doi}", params=sel, timeout=15)
+            if resp.status_code == 200:
+                return resp.json()
+        if meta.get("title"):
+            for w in _openalex_get({"search": meta["title"], "per-page": 3, **sel}).get("results", []):
+                if _title_close(w.get("display_name") or "", meta["title"]):
+                    return w
+    except Exception:
+        pass
+    return None
+
+
+def _find_crossref_doi(meta: dict) -> str:
+    doi = clean_doi(meta.get("doi") or "")
+    if doi or not meta.get("title"):
+        return doi
+    item = crossref_lookup(" ".join([meta["title"]] + list(meta.get("authors") or [])[:1]))
+    if item and _title_close((item.get("title") or [""])[0], meta["title"]):
+        return item.get("DOI") or ""
+    return ""
+
+
+def collect_references(meta: dict, kind: str, source: str) -> dict:
+    """{"items": [...], "total": n, "error": msg} for kind "cites" or "citedby"."""
+    if source == "openalex":
+        root = _find_openalex_work(meta)
+        if root is None:
+            return {"items": [], "total": 0, "error": "OpenAlex doesn't know this document - check its title or DOI."}
+        root_id = (root.get("id") or "").rsplit("/", 1)[-1]
+        if kind == "cites":
+            ids = [i.rsplit("/", 1)[-1] for i in (root.get("referenced_works") or [])]
+            works = _openalex_batch("openalex", ids[:REFS_CITES_LIMIT])
+            items = [_ref_from_openalex(works[i]) for i in ids[:REFS_CITES_LIMIT] if i in works]
+            return {"items": items, "total": len(ids)}
+        data = _openalex_get({"filter": f"cites:{root_id}", "select": OA_REF_SELECT,
+                              "sort": "cited_by_count:desc", "per-page": REFS_LIMIT})
+        items = [_ref_from_openalex(w) for w in data.get("results", [])]
+        return {"items": items, "total": (data.get("meta") or {}).get("count", len(items))}
+
+    doi = _find_crossref_doi(meta)
+    if not doi:
+        return {"items": [], "total": 0, "error": "Crossref needs this document's DOI - none is set or found."}
+    if kind == "cites":
+        root = crossref_lookup_by_doi(doi)
+        if root is None:
+            return {"items": [], "total": 0, "error": "Crossref doesn't know this DOI."}
+        refs = (root.get("reference") or [])[:REFS_CITES_LIMIT]
+        full = _crossref_batch([r["DOI"].lower() for r in refs if r.get("DOI")])
+        items = []
+        for r in refs:
+            it = full.get((r.get("DOI") or "").lower())
+            if it:
+                items.append(_ref_record(metadata_from_crossref(it), _jats_to_text(it.get("abstract") or "")))
+                continue
+            authors = [r["author"]] if r.get("author") else []
+            title = r.get("article-title") or r.get("volume-title") or r.get("series-title") or ""
+            items.append(_ref_record({"title": title, "authors": authors, "year": r.get("year") or "",
+                                      "journal": r.get("journal-title") or "", "doi": r.get("DOI") or "",
+                                      "volume": r.get("volume") or "", "first_page": r.get("first-page") or ""},
+                                     text=r.get("unstructured") or ""))
+        _add_oa_from_openalex(items)
+        return {"items": items, "total": len(root.get("reference") or []),
+                "note": "" if root.get("reference") else "The publisher hasn't deposited this document's reference list with Crossref."}
+    try:
+        resp = requests.get(OPENCITATIONS_URL + doi, timeout=30)
+        resp.raise_for_status()
+        rows = resp.json()
+    except Exception:
+        return {"items": [], "total": 0, "error": "Couldn't reach OpenCitations (Crossref citing works)."}
+    citing = []
+    for row in rows:
+        m = re.search(r"\bdoi:(\S+)", row.get("citing") or "")
+        if m and m.group(1).lower() not in citing:
+            citing.append(m.group(1).lower())
+    full = _crossref_batch(citing[:REFS_LIMIT])
+    items = [_ref_record(metadata_from_crossref(full[d]), _jats_to_text(full[d].get("abstract") or ""))
+             for d in citing[:REFS_LIMIT] if d in full]
+    _add_oa_from_openalex(items)
+    return {"items": items, "total": len(citing)}
+
+
+def _library_index(manifest: dict) -> tuple:
+    by_doi, by_oa = {}, {}
+    for h, entry in manifest.items():
+        meta = entry.get("metadata") or {}
+        doi = clean_doi(meta.get("doi") or "").lower()
+        oa = (meta.get("openalex_id") or "").rsplit("/", 1)[-1]
+        if doi:
+            by_doi[doi] = h
+        if oa:
+            by_oa[oa] = h
+    return by_doi, by_oa
+
+
+@app.get("/api/references")
+def api_references(hash: str = "", kind: str = "cites", source: str = "openalex", refresh: int = 0):
+    data_dir = get_data_dir()
+    if data_dir is None:
+        return JSONResponse({"ok": False, "error": "data_dir not configured"}, status_code=400)
+    if kind not in ("cites", "citedby") or source not in ("openalex", "crossref"):
+        return JSONResponse({"ok": False, "error": "bad kind or source"}, status_code=400)
+    manifest = load_manifest(data_dir)
+    file_hash = hash or CURRENT_HASH
+    entry = manifest.get(file_hash or "")
+    if entry is None:
+        return JSONResponse({"ok": False, "error": "unknown document"}, status_code=404)
+    meta = entry.get("metadata") or {}
+    cache_dir = data_dir / "references"
+    cache_path = cache_dir / f"{file_hash}-{source}-{kind}.json"
+    # the cache is only good for the metadata it was looked up with
+    lookup_key = "|".join([clean_doi(meta.get("doi") or "").lower(), meta.get("openalex_id") or "", meta.get("title") or ""])
+    data = None
+    if not refresh:
+        try:
+            cached = json.loads(cache_path.read_text())
+            if (cached.get("key") == lookup_key and
+                    datetime.datetime.now() - datetime.datetime.fromisoformat(cached["t"]) < REFS_MAX_AGE):
+                data = cached["data"]
+        except Exception:
+            pass
+    if data is None:
+        try:
+            data = collect_references(meta, kind, source)
+        except Exception as e:
+            return {"ok": False, "error": f"Lookup failed: {e}"}
+        if not data.get("error"):
+            try:
+                cache_dir.mkdir(parents=True, exist_ok=True)
+                cache_path.write_text(json.dumps({"key": lookup_key, "t": datetime.datetime.now().isoformat(),
+                                                  "data": data}, ensure_ascii=False))
+            except Exception:
+                pass
+    by_doi, by_oa = _library_index(manifest)
+    for r in data.get("items", []):
+        m = r["meta"]
+        r["in_library"] = (by_doi.get((m.get("doi") or "").lower())
+                           or by_oa.get((m.get("openalex_id") or "").rsplit("/", 1)[-1]) or None)
+    return {"ok": True, **data}
+
+
+def _public_http_url(url: str) -> bool:
+    """Only http(s) to a host on the internet: a URL from a citation database
+    must not make chartae fetch from this machine or the local network."""
+    import ipaddress
+    from urllib.parse import urlparse
+    try:
+        u = urlparse(url)
+        if u.scheme not in ("http", "https") or not u.hostname:
+            return False
+        for info in socket.getaddrinfo(u.hostname, None):
+            ip = ipaddress.ip_address(info[4][0])
+            if not ip.is_global:
+                return False
+        return True
+    except Exception:
+        return False
+
+
+PDF_MAX_BYTES = 150 * 1024 * 1024
+
+
+def _fetch_pdf(url: str, depth: int = 0) -> Optional[bytes]:
+    """The PDF at url; when the page is HTML that names its PDF (the
+    citation_pdf_url tag most publishers and repositories set), that PDF."""
+    from urllib.parse import urljoin
+    if not _public_http_url(url):
+        return None
+    try:
+        with requests.get(url, timeout=30, stream=True, allow_redirects=True, headers={
+                "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) chartae",
+                "Accept": "application/pdf,text/html;q=0.9,*/*;q=0.5"}) as resp:
+            if resp.status_code != 200 or not _public_http_url(resp.url):
+                return None
+            data = b""
+            for chunk in resp.iter_content(65536):
+                data += chunk
+                if len(data) > PDF_MAX_BYTES:
+                    return None
+            final_url = resp.url
+    except Exception:
+        return None
+    if b"%PDF" in data[:1024]:
+        return data[data.index(b"%PDF"):]
+    if depth == 0:
+        html = data[:2_000_000].decode("utf-8", "ignore")
+        m = (re.search(r'<meta[^>]+name=["\']citation_pdf_url["\'][^>]+content=["\']([^"\']+)', html, re.I)
+             or re.search(r'<meta[^>]+content=["\']([^"\']+)["\'][^>]+name=["\']citation_pdf_url', html, re.I))
+        if m:
+            return _fetch_pdf(urljoin(final_url, m.group(1).replace("&amp;", "&")), depth + 1)
+    return None
+
+
+@app.post("/api/references/import")
+def api_import_reference(payload: dict):
+    """Download a reference's free copy into the library, with the
+    reference's metadata, in the given folder."""
+    data_dir = get_data_dir()
+    if data_dir is None:
+        return JSONResponse({"ok": False, "error": "data_dir not configured"}, status_code=400)
+    payload = payload or {}
+    meta = payload.get("meta") or {}
+    data = None
+    for url in (payload.get("pdf_url"), payload.get("oa_url")):
+        if url and isinstance(url, str):
+            data = _fetch_pdf(url)
+            if data:
+                break
+    if not data:
+        return {"ok": False, "error": "Couldn't download a PDF - the site may need a browser. Open the link and add it by hand."}
+    try:
+        fitz.open(stream=data, filetype="pdf").close()
+    except Exception:
+        return {"ok": False, "error": "What was downloaded isn't a readable PDF."}
+    name = compute_display_filename(dict(EMPTY_METADATA, **meta), "reference.pdf")
+    file_hash = import_pdf_bytes(data, name, original_path=None)
+    manifest = load_manifest(data_dir)
+    entry = manifest[file_hash]
+    if not (entry.get("metadata") or {}).get("found"):
+        fields = {k: meta[k] for k in ("type", "title", "authors", "editors", "year", "journal", "doi",
+                                       "volume", "issue", "first_page", "last_page", "publisher", "url")
+                  if meta.get(k)}
+        if "year" in fields:
+            fields["year"] = str(fields["year"])  # stored as text, as the form saves it
+        apply_metadata(data_dir, entry, fields)
+        if meta.get("openalex_id"):
+            entry["metadata"]["openalex_id"] = meta["openalex_id"]
+    folder = normalize_folder_path(payload.get("folder"))
+    if folder and not entry.get("folder"):
+        entry["folder"] = folder
+    manifest[file_hash] = entry
+    save_manifest(data_dir, manifest)
+    return {"ok": True, "hash": file_hash, "filename": entry["filename"]}
 
 
 @app.get("/api/abstract")
@@ -2761,7 +3218,7 @@ def _writing_item(data_dir: Path, wid: str, meta: dict) -> dict:
         text = ""
     return {"id": wid, "title": meta.get("title") or "Untitled", "created": meta.get("created"),
             "modified": meta.get("modified"), "snippet": _writing_snippet(text),
-            "words": len(text.split())}
+            "words": len(text.split()), "archived": meta.get("archived")}
 
 
 def _writing_or_404(wid: str):
@@ -2830,7 +3287,13 @@ async def api_update_writing(wid: str, payload: dict):
             (_writing_dir(data_dir) / f"{wid}.md").write_text(payload.get("text") or "")
         if "title" in payload:
             index[wid]["title"] = (payload.get("title") or "").strip() or "Untitled"
-        index[wid]["modified"] = _now_iso()
+        if "archived" in payload:  # archive / restore: not an edit, so "modified" stays
+            if payload.get("archived"):
+                index[wid]["archived"] = _now_iso()
+            else:
+                index[wid].pop("archived", None)
+        if "text" in payload or "title" in payload:
+            index[wid]["modified"] = _now_iso()
         _save_writing_index(data_dir, index)
         return {"ok": True, "item": _writing_item(data_dir, wid, index[wid])}
 
@@ -2865,6 +3328,8 @@ def api_library_notes():
     manifest = load_manifest(data_dir)
     all_notes = []
     for file_hash, entry in manifest.items():
+        if entry.get("archived"):
+            continue
         library_path = library_path_for(data_dir, entry)
         try:
             notes = extract_notes(library_path)
@@ -3189,7 +3654,15 @@ async def api_set_metadata(payload: dict):
     entry = manifest.get(file_hash)
     if entry is None:
         return JSONResponse({"ok": False, "error": "unknown document"}, status_code=404)
+    meta = apply_metadata(data_dir, entry, payload)
+    manifest[file_hash] = entry
+    save_manifest(data_dir, manifest)
+    return {"ok": True, "metadata": meta, "filename": entry["filename"], "hash": file_hash}
 
+
+def apply_metadata(data_dir: Path, entry: dict, payload: dict) -> dict:
+    """Set the metadata fields given in payload on a manifest entry, rebuild
+    its APA/BibTeX and rename its file to match. The caller saves the manifest."""
     meta = dict(EMPTY_METADATA)
     meta.update(entry.get("metadata", {}))
     for field in ("type", "title", "year", "journal", "doi", "volume", "issue",
@@ -3219,10 +3692,7 @@ async def api_set_metadata(payload: dict):
             entry["filename"] = new_name
         except Exception:
             pass  # keep old_name if the rename fails for any reason
-
-    manifest[file_hash] = entry
-    save_manifest(data_dir, manifest)
-    return {"ok": True, "metadata": meta, "filename": entry["filename"], "hash": file_hash}
+    return meta
 
 
 # ---------- fill metadata with AI ----------
