@@ -2387,7 +2387,12 @@ def api_citation_index():
         surname = authors[0].split()[-1]
         if not surname:
             continue
-        out.append({"hash": h, "filename": entry.get("filename"), "surname": surname, "year": year[:4]})
+        # every author's surname too (an author string can hold several
+        # names joined by "and"), for citations that name a co-author first
+        surnames = [n.split()[-1] for a in authors if isinstance(a, str)
+                    for n in re.split(r"\s+(?:and|&)\s+", a) if n.split()]
+        out.append({"hash": h, "filename": entry.get("filename"), "surname": surname,
+                    "surnames": surnames, "year": year[:4]})
     return {"index": out}
 
 
