@@ -27,6 +27,7 @@ import hashlib
 import datetime
 import shutil
 import signal
+import subprocess
 import socket
 import threading
 import unicodedata
@@ -3338,6 +3339,205 @@ def api_delete_writing(wid: str):
         del index[wid]
         _save_writing_index(data_dir, index)
     return {"ok": True}
+
+
+# ---- spelling: the system's Hunspell dictionaries, checked with the hunspell program ----
+# Dictionaries are the .aff/.dic pairs Arch's hunspell-* packages install in
+# /usr/share/hunspell (install.sh adds English and pre-agreement European
+# Portuguese when they're missing). One long-running `hunspell -a` per
+# dictionary checks words one at a time; answers are cached.
+SPELL_DIRS = [Path.home() / ".local/share/hunspell", Path("/usr/local/share/hunspell"),
+              Path("/usr/share/hunspell"), Path("/usr/share/myspell/dicts")]
+SPELL_CODE_RE = re.compile(r"^[A-Za-z]{2,3}(?:[_-][A-Za-z0-9]+)*$")
+SPELL_MAX_WORDS = 5000      # per request
+SPELL_MAX_LEN = 60          # longer "words" are never checked
+SPELL_MAX_SUGGESTIONS = 6
+
+
+def spell_dictionaries() -> dict:
+    """{code: path without extension} for every installed dictionary. Aliases
+    (en_AG.dic -> en_GB-large.dic, myspell's links into /usr/share/hunspell)
+    are left out, so each dictionary is listed once - under the real file's
+    name, or a shorter alias it starts with (en_GB for en_GB-large)."""
+    by_real = {}   # real .dic -> {code: path}, first directory wins per code
+    seen_codes = set()
+    for d in SPELL_DIRS:
+        try:
+            dics = sorted(d.glob("*.dic"))
+        except OSError:
+            continue
+        for dic in dics:
+            code = dic.stem
+            if code in seen_codes or not SPELL_CODE_RE.match(code) or not dic.with_suffix(".aff").exists():
+                continue
+            try:
+                real = dic.resolve()
+            except OSError:
+                continue
+            seen_codes.add(code)
+            by_real.setdefault(real, {})[code] = str(dic.with_suffix(""))
+    found = {}
+    for real, names in by_real.items():
+        stem = real.stem
+        short = sorted((c for c in names if c != stem and stem.startswith(c)), key=len)
+        code = short[0] if short else (stem if stem in names else sorted(names)[0])
+        found[code] = names[code]
+    return dict(sorted(found.items()))
+
+
+class _Speller:
+    """One `hunspell -a` process for one dictionary."""
+
+    def __init__(self, path: str):
+        self.proc = subprocess.Popen(
+            ["hunspell", "-a", "-i", "utf-8", "-d", path],
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+            text=True, encoding="utf-8", errors="replace", bufsize=1)
+        self.proc.stdout.readline()  # the version banner
+        self.lock = threading.Lock()
+
+    def check(self, word: str):
+        """None if the word is right, else a list of suggestions (maybe empty)."""
+        with self.lock:
+            # "^" makes hunspell read the rest of the line as text, never as a command
+            self.proc.stdin.write("^" + word + "\n")
+            self.proc.stdin.flush()
+            bad, suggestions = False, []
+            while True:
+                line = self.proc.stdout.readline()
+                if line == "":
+                    raise RuntimeError("hunspell stopped")
+                line = line.rstrip("\n")
+                if not line:
+                    break
+                if line[0] == "&":
+                    bad = True
+                    suggestions += [s.strip() for s in line.split(":", 1)[1].split(",")]
+                elif line[0] == "#":
+                    bad = True
+        return suggestions if bad else None
+
+    def close(self):
+        try:
+            self.proc.kill()
+        except Exception:
+            pass
+
+
+_spellers: dict = {}
+_spell_cache: dict = {}   # (code, word) -> None or suggestions
+_spellers_lock = threading.Lock()
+
+
+def _speller(code: str) -> Optional[_Speller]:
+    with _spellers_lock:
+        sp = _spellers.get(code)
+        if sp is not None and sp.proc.poll() is None:
+            return sp
+        path = spell_dictionaries().get(code)
+        if not path or not shutil.which("hunspell"):
+            return None
+        sp = _spellers[code] = _Speller(path)
+        return sp
+
+
+def _spell_check_word(code: str, word: str):
+    key = (code, word)
+    if key in _spell_cache:
+        return _spell_cache[key]
+    sp = _speller(code)
+    if sp is None:
+        return None
+    try:
+        result = sp.check(word)
+    except Exception:
+        sp.close()
+        return None
+    if len(_spell_cache) > 200_000:
+        _spell_cache.clear()
+    _spell_cache[key] = result
+    return result
+
+
+def _spell_words_path(data_dir: Path) -> Path:
+    return data_dir / "spelling-words.txt"
+
+
+def load_spell_words(data_dir: Optional[Path]) -> list:
+    """The words the user added to their own dictionary, one per line."""
+    if data_dir is None:
+        return []
+    try:
+        lines = _spell_words_path(data_dir).read_text().splitlines()
+    except OSError:
+        return []
+    return [w.strip() for w in lines if w.strip()]
+
+
+def save_spell_words(data_dir: Path, words: list):
+    words = sorted({w.strip() for w in words if w.strip() and "\n" not in w}, key=str.casefold)
+    path = _spell_words_path(data_dir)
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text("".join(w + "\n" for w in words))
+    os.replace(tmp, path)
+    return words
+
+
+_spell_words_lock = threading.Lock()
+
+
+@app.get("/api/spell")
+def api_spell_info():
+    return {"hunspell": bool(shutil.which("hunspell")), "dictionaries": list(spell_dictionaries()),
+            "words": load_spell_words(get_data_dir())}
+
+
+@app.post("/api/spell/check")
+def api_spell_check(payload: dict):
+    """{langs: [codes], words: [...]} -> {bad: {word: [suggestions]}}. A word
+    is right if any of the languages, or the user's own word list, has it."""
+    installed = spell_dictionaries()
+    langs = [c for c in (payload.get("langs") or []) if isinstance(c, str) and c in installed]
+    words = [w for w in (payload.get("words") or [])[:SPELL_MAX_WORDS]
+             if isinstance(w, str) and 0 < len(w) <= SPELL_MAX_LEN and "\n" not in w and "\r" not in w]
+    if not langs:
+        return {"bad": {}}
+    own = {w.casefold() for w in load_spell_words(get_data_dir())}
+    bad = {}
+    for w in words:
+        if w.casefold() in own:
+            continue
+        # typographic apostrophes as the dictionaries spell them
+        plain = w.replace("’", "'")
+        results = [_spell_check_word(code, plain) for code in langs]
+        if any(r is None for r in results):
+            continue
+        seen, merged = set(), []
+        for r in results:
+            for s in r:
+                if s and s not in seen:
+                    seen.add(s)
+                    merged.append(s)
+        bad[w] = merged[:SPELL_MAX_SUGGESTIONS]
+    return {"bad": bad}
+
+
+@app.post("/api/spell/words")
+def api_spell_words(payload: dict):
+    """{add: word} adds one word to the user's dictionary, {words: [...]}
+    replaces the whole list."""
+    data_dir = get_data_dir()
+    if data_dir is None:
+        return JSONResponse({"ok": False, "error": "data_dir not configured"}, status_code=400)
+    with _spell_words_lock:
+        if isinstance(payload.get("words"), list):
+            words = [w for w in payload["words"] if isinstance(w, str)]
+        else:
+            add = payload.get("add")
+            if not isinstance(add, str) or not add.strip() or len(add) > SPELL_MAX_LEN:
+                return JSONResponse({"ok": False, "error": "no word"}, status_code=400)
+            words = load_spell_words(data_dir) + [add]
+        return {"ok": True, "words": save_spell_words(data_dir, words)}
 
 
 @app.get("/api/library/notes")

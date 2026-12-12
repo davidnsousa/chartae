@@ -979,6 +979,28 @@
     min-height: 60vh; resize: none; padding: 0; border: none; background: transparent; outline: none; overflow: hidden;
     color: var(--text); font-family: inherit; font-size: calc(14px * var(--ui-scale)); line-height: 1.7;
   }
+  /* spelling: the textarea's text again, invisible, behind it, with the
+     misspelled words underlined (see spellRender) */
+  .reading-page { position: relative; }
+  .reading-notes-textarea { position: relative; z-index: 1; }
+  .spell-layer {
+    display: none; position: absolute; z-index: 0; margin: 0; border: 0 solid transparent; overflow: hidden;
+    pointer-events: none; color: transparent; white-space: pre-wrap; overflow-wrap: break-word;
+  }
+  .spell-bad { text-decoration: underline wavy #e5484d; text-decoration-thickness: 1px; text-underline-offset: 3px; text-decoration-skip-ink: none; }
+  .spell-menu label { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 5px; cursor: pointer; }
+  .spell-menu label:hover { background: var(--hover); }
+  .spell-menu input { accent-color: var(--accent); margin: 0; }
+  .spell-menu-title { padding: 6px 10px 4px; color: var(--muted); font-size: calc(11px * var(--ui-scale)); }
+  .md-menu button:disabled { opacity: 0.45; cursor: default; background: transparent; }
+  #readingSpellLabel { font-variant-numeric: tabular-nums; }
+  #spellSettings label { display: flex; align-items: center; gap: 8px; margin: 6px 0; cursor: pointer; font-size: calc(13px * var(--ui-scale)); }
+  #spellSettings input[type="checkbox"] { width: auto; margin: 0; accent-color: var(--secondary); cursor: pointer; }
+  #spellSettings textarea {
+    width: 100%; box-sizing: border-box; min-height: 70px; margin-top: 4px; padding: 7px 9px; border-radius: 6px; resize: vertical;
+    border: 1px solid var(--border); background: var(--bg); color: var(--text); font: inherit; font-size: calc(12.5px * var(--ui-scale));
+  }
+  #spellSettings code { font-size: 0.95em; user-select: all; }
   .reading-notes-preview {
     max-width: var(--reading-width); margin: 0 auto; box-sizing: border-box;
     min-height: 60vh; padding: 0; border: none; background: transparent;
@@ -1757,12 +1779,16 @@ addEventListener("pagehide", function () { flushSettings(true); });
                   <span id="readingZoomLevel">100%</span>
                   <button type="button" id="readingZoomIn" title="Zoom in" aria-label="Zoom in">+</button>
                 </span>
+                <button class="reading-page-btn" id="readingSpellBtn" type="button" title="Spell check languages for this document" style="display:none;">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 14l3.5-9 3.5 9M4.3 11h4.4"/><path d="M13 16l3 3 6-7"/></svg><span id="readingSpellLabel"></span>
+                </button>
                 <button class="reading-page-btn" id="readingPageBtn" type="button" title="Show on a white page" aria-pressed="false">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h8l4 4v14H6z" fill="currentColor" fill-opacity="0.15"/><path d="M14 3v4h4"/></svg>Page
                 </button>
               </span>
             </div>
             <div id="readingPage" class="reading-page">
+              <div id="spellLayer" class="spell-layer" aria-hidden="true"></div>
               <textarea id="readingNotesTextarea" class="reading-notes-textarea" placeholder="Write your reading notes in Markdown…"></textarea>
               <div id="readingNotesPreview" class="reading-notes-preview" style="display:none;"></div>
             </div>
@@ -2056,6 +2082,10 @@ addEventListener("pagehide", function () { flushSettings(true); });
         <button id="resetChatsBtn" type="button" class="danger-btn">Reset all AI chats</button>
         <span id="resetChatsStatus" class="reading-save-status"></span>
       </div>
+    </div>
+    <div class="settings-section">
+      <div class="theme-row"><span>Spelling</span></div>
+      <div id="spellSettings"></div>
     </div>
     <div class="settings-section">
       <div class="theme-row">
@@ -5087,6 +5117,7 @@ async function loadReadingNotes() {
 // which collapsing the height for a moment would otherwise reset.
 function autosizeReadingTextarea() {
   const ta = document.getElementById("readingNotesTextarea");
+  spellLayoutChanged();
   if (ta.style.display === "none") return;
   const mainEl = document.getElementById("main"), top = mainEl.scrollTop;
   ta.style.height = "auto";
@@ -5190,6 +5221,7 @@ function setReadingModePreview() {
   document.getElementById("readingMdToolbar").style.display = "none";
   document.getElementById("readingNotesTextarea").style.display = "none";
   document.getElementById("readingNotesPreview").style.display = "block";
+  spellLayoutChanged();
   document.getElementById("readingPreviewBtn").classList.add("active");
   document.getElementById("readingWriteBtn").classList.remove("active");
   restoreReadingScroll(frac);
@@ -7211,6 +7243,283 @@ document.getElementById("settingsSave").addEventListener("click", async () => {
     document.getElementById("settingsErr").textContent = data.error || "Could not save.";
   }
 });
+
+// ---- spelling: the system's Hunspell dictionaries, checked by the server ----
+// The editor is a plain textarea, so the underlines live in #spellLayer: the
+// same text, invisible, laid out exactly like the textarea behind it, with
+// each misspelled word in a .spell-bad span. Right-click one for suggestions.
+// Languages: Settings -> Spelling (the default), or per document from the
+// toolbar button (kept in the chartae-spell-docs setting, by document).
+const SPELL_WORD_RE = /[\p{L}\p{M}]+(?:['’][\p{L}\p{M}]+)*/gu;
+// never checked: code, HTML, link targets, web and email addresses, @keys
+const SPELL_SKIP_RE = /```[\s\S]*?(?:```|$)|`[^`\n]*`|<!--[\s\S]*?-->|<[^>\n]+>|\]\([^)\n]*\)|\b(?:https?:\/\/|www\.)\S+|\S+@\S+\.\S+|@[\w:.-]+/g;
+// var, not const: the editor's layout code calls spellLayoutChanged() while
+// the page is starting up, before this line has run
+var spell = {
+  info: null,          // {hunspell, dictionaries, words} from /api/spell
+  cache: new Map(),    // "en_GB,pt_PT-preao" -> Map(word -> null if right, else suggestions)
+  ignored: new Set(),  // "Ignore": until the page is reloaded
+  timer: null, raf: 0, checking: false, typing: false,
+};
+
+function spellLangName(code) {
+  const [base, ...rest] = code.split("-");
+  let name = base;
+  try { name = new Intl.DisplayNames(["en"], { type: "language" }).of(base.replace("_", "-")) || base; } catch (e) { /* keep the code */ }
+  const v = rest.join("-");
+  const extra = { preao: "pre-1990 spelling", large: "large" }[v] || v;
+  return extra ? `${name} (${extra})` : name;
+}
+function spellShortName(code) { return code.split(/[_-]/)[0].toUpperCase(); }
+
+function spellInstalled() { return spell.info && spell.info.hunspell ? spell.info.dictionaries : []; }
+// Settings' languages; until chosen, English and pre-agreement Portuguese
+function spellDefaultLangs() {
+  const dicts = spellInstalled();
+  const saved = lsGet("chartae-spell-langs");
+  if (saved !== null) {
+    try { return JSON.parse(saved).filter(c => dicts.includes(c)); } catch (e) { /* fall through */ }
+  }
+  const en = ["en_GB", "en_US"].find(c => dicts.includes(c)) || dicts.find(c => c.startsWith("en"));
+  const picks = [en, dicts.includes("pt_PT-preao") ? "pt_PT-preao" : null].filter(Boolean);
+  return picks.length ? picks : dicts.slice(0, 1);
+}
+function spellDocMap() {
+  try { const m = JSON.parse(lsGet("chartae-spell-docs") || "{}"); return m && typeof m === "object" ? m : {}; } catch (e) { return {}; }
+}
+function spellDocHasOwn() { const k = activeDocKey(); return !!k && Array.isArray(spellDocMap()[k]); }
+// The languages the open document is checked in; [] = spell check off
+function spellLangs() {
+  const dicts = spellInstalled();
+  const k = activeDocKey(), own = k ? spellDocMap()[k] : null;
+  return Array.isArray(own) ? own.filter(c => dicts.includes(c)) : spellDefaultLangs();
+}
+function spellCacheFor(langs) {
+  const key = langs.join(",");
+  if (!spell.cache.has(key)) spell.cache.set(key, new Map());
+  return spell.cache.get(key);
+}
+
+// [start, end, word] for every word worth checking
+function spellTokens(text) {
+  const skip = [...text.matchAll(SPELL_SKIP_RE)].map(m => [m.index, m.index + m[0].length]);
+  const out = [];
+  let si = 0;
+  for (const m of text.matchAll(SPELL_WORD_RE)) {
+    const s = m.index, e = s + m[0].length, w = m[0];
+    while (si < skip.length && skip[si][1] <= s) si++;
+    if (si < skip.length && skip[si][0] < e) continue;
+    if (w.length < 2 || w === w.toUpperCase()) continue;  // single letters and ACRONYMS
+    out.push([s, e, w]);
+  }
+  return out;
+}
+
+async function spellCheckNow() {
+  const ta = document.getElementById("readingNotesTextarea");
+  const langs = spellLangs();
+  if (!langs.length || spell.checking) return;
+  const cache = spellCacheFor(langs);
+  const todo = [...new Set(spellTokens(ta.value).map(t => t[2]))].filter(w => !cache.has(w));
+  if (!todo.length) return;
+  spell.checking = true;
+  try {
+    for (let i = 0; i < todo.length; i += 2000) {
+      const chunk = todo.slice(i, i + 2000);
+      let bad = {};
+      try {
+        const res = await fetch("/api/spell/check", {
+          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ langs, words: chunk }),
+        });
+        bad = (await res.json()).bad || {};
+      } catch (e) { /* unchecked words count as right */ }
+      chunk.forEach(w => cache.set(w, bad[w] || null));
+    }
+  } finally { spell.checking = false; }
+  spellRender();
+}
+function spellSchedule(delay) {
+  clearTimeout(spell.timer);
+  spell.timer = setTimeout(spellCheckNow, delay);
+}
+// called whenever the textarea's text or size may have changed
+function spellLayoutChanged() {
+  if (!spell) return;
+  cancelAnimationFrame(spell.raf);
+  spell.raf = requestAnimationFrame(spellRender);
+}
+
+function spellRender() {
+  const ta = document.getElementById("readingNotesTextarea"), layer = document.getElementById("spellLayer");
+  const langs = spellLangs();
+  // the browser's own checker only when chartae has none to offer
+  ta.spellcheck = !spellInstalled().length;
+  updateSpellButton();
+  if (!langs.length || ta.style.display === "none" || !ta.offsetWidth) {
+    layer.style.display = "none";
+    layer.textContent = "";
+    return;
+  }
+  const cache = spellCacheFor(langs), text = ta.value;
+  // the word being typed isn't marked until it's finished
+  const caret = spell.typing && document.activeElement === ta && ta.selectionStart === ta.selectionEnd ? ta.selectionStart : -1;
+  let html = "", last = 0, unchecked = false;
+  for (const [s, e, w] of spellTokens(text)) {
+    const sug = cache.get(w);
+    if (sug === undefined) { unchecked = true; continue; }
+    if (sug === null || e === caret || spell.ignored.has(w)) continue;
+    html += escapeHtml(text.slice(last, s)) + `<span class="spell-bad" data-s="${s}" data-e="${e}">${escapeHtml(w)}</span>`;
+    last = e;
+  }
+  layer.innerHTML = html + escapeHtml(text.slice(last)) + "\n";
+  const cs = getComputedStyle(ta);
+  Object.assign(layer.style, {
+    display: "block", top: ta.offsetTop + "px", left: ta.offsetLeft + "px",
+    width: ta.offsetWidth + "px", height: ta.offsetHeight + "px", boxSizing: cs.boxSizing,
+    paddingTop: cs.paddingTop, paddingRight: cs.paddingRight, paddingBottom: cs.paddingBottom, paddingLeft: cs.paddingLeft,
+    borderTopWidth: cs.borderTopWidth, borderRightWidth: cs.borderRightWidth, borderBottomWidth: cs.borderBottomWidth, borderLeftWidth: cs.borderLeftWidth,
+    fontFamily: cs.fontFamily, fontSize: cs.fontSize, fontWeight: cs.fontWeight, fontStyle: cs.fontStyle,
+    lineHeight: cs.lineHeight, letterSpacing: cs.letterSpacing, wordSpacing: cs.wordSpacing, textIndent: cs.textIndent,
+    textAlign: cs.textAlign, tabSize: cs.tabSize, whiteSpace: cs.whiteSpace, overflowWrap: cs.overflowWrap, wordBreak: cs.wordBreak,
+  });
+  if (unchecked) spellSchedule(400);
+}
+
+function spellReplace(s, e, word, replacement) {
+  const ta = document.getElementById("readingNotesTextarea");
+  if (ta.value.slice(s, e) !== word) return;  // the text moved on
+  ta.focus({ preventScroll: true });
+  ta.setSelectionRange(s, e);
+  // through execCommand, so it's one step for Undo
+  if (!document.execCommand("insertText", false, replacement)) {
+    ta.setRangeText(replacement, s, e, "end");
+    ta.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+}
+async function spellSaveWords(body) {
+  try {
+    const data = await (await fetch("/api/spell/words", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+    })).json();
+    if (!data.ok) return false;
+    if (spell.info) spell.info.words = data.words;
+    spell.cache.clear();  // the list decides what's right in every language
+    spellLayoutChanged();
+    return true;
+  } catch (e) { return false; }
+}
+
+(function setupSpelling() {
+  const ta = document.getElementById("readingNotesTextarea"), layer = document.getElementById("spellLayer");
+  ta.addEventListener("input", e => {
+    spell.typing = e.inputType === "insertText" && /[\p{L}\p{M}'’]$/u.test(e.data || "");
+    spellSchedule(500);
+  });
+  // leaving the word being typed: mark it if it's wrong
+  const settle = () => { if (spell.typing) { spell.typing = false; spellLayoutChanged(); } };
+  ta.addEventListener("blur", settle);
+  ta.addEventListener("mousedown", settle);
+  ta.addEventListener("keydown", e => { if (e.key.startsWith("Arrow") || e.key === "Home" || e.key === "End") settle(); });
+  ta.addEventListener("contextmenu", e => {
+    const hit = [...layer.querySelectorAll(".spell-bad")].find(sp => [...sp.getClientRects()].some(r =>
+      e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top - 2 && e.clientY <= r.bottom + 2));
+    if (!hit) return;  // anywhere else: the browser's own menu
+    e.preventDefault();
+    const s = +hit.dataset.s, end = +hit.dataset.e, word = ta.value.slice(s, end);
+    const sugs = spellCacheFor(spellLangs()).get(word) || [];
+    const opts = sugs.map(sg => ({ label: sg, run: () => spellReplace(s, end, word, sg) }));
+    if (!opts.length) opts.push({ label: "No suggestions", run: () => {} });
+    opts.push({ label: "Add to dictionary", hint: `Never mark “${word}” again`, run: () => spellSaveWords({ add: word }) });
+    opts.push({ label: "Ignore", hint: "Until Chartae is reloaded", run: () => { spell.ignored.add(word); spellLayoutChanged(); } });
+    showClickMenu(e.clientX, e.clientY, opts);
+  });
+  // zoom, page view and window size all change where the words wrap
+  new ResizeObserver(spellLayoutChanged).observe(ta);
+  document.getElementById("readingSpellBtn").addEventListener("click", e => openSpellMenu(e.currentTarget));
+  fetch("/api/spell").then(r => r.json()).then(info => { spell.info = info; spellLayoutChanged(); }).catch(() => {});
+})();
+
+function updateSpellButton() {
+  const btn = document.getElementById("readingSpellBtn");
+  const dicts = spellInstalled();
+  btn.style.display = dicts.length ? "" : "none";
+  if (!dicts.length) return;
+  const langs = spellLangs();
+  const label = langs.length ? [...new Set(langs.map(spellShortName))].join(" · ") : "Off";
+  document.getElementById("readingSpellLabel").textContent = label;
+  btn.title = langs.length ? "Spell check: " + langs.map(spellLangName).join(", ") : "Spell check is off for this document";
+}
+
+// The toolbar button's menu: this document's languages
+function openSpellMenu(btn) {
+  document.querySelectorAll(".spell-menu").forEach(m => m._close());
+  const key = activeDocKey();
+  if (!key) return;
+  const menu = document.createElement("div");
+  menu.className = "md-menu spell-menu";
+  const draw = () => {
+    const cur = new Set(spellLangs()), own = spellDocHasOwn();
+    const defaults = spellDefaultLangs().map(spellLangName).join(", ") || "off";
+    menu.innerHTML = `<div class="spell-menu-title">Check this document's spelling in</div>` +
+      spellInstalled().map(c => `<label><input type="checkbox" value="${escapeHtml(c)}"${cur.has(c) ? " checked" : ""}> ${escapeHtml(spellLangName(c))}</label>`).join("") +
+      `<div class="menu-sep"></div><button type="button" data-act="default"${own ? "" : " disabled"}>Use the Settings languages<span>${escapeHtml(defaults)}</span></button>`;
+    menu.querySelectorAll("input").forEach(inp => inp.addEventListener("change", () => {
+      const m = spellDocMap();
+      m[key] = [...menu.querySelectorAll("input:checked")].map(i => i.value);
+      lsSet("chartae-spell-docs", JSON.stringify(m));
+      draw(); spellLayoutChanged();
+    }));
+    menu.querySelector("[data-act=default]").addEventListener("click", () => {
+      const m = spellDocMap();
+      delete m[key];
+      lsSet("chartae-spell-docs", JSON.stringify(m));
+      draw(); spellLayoutChanged();
+    });
+  };
+  draw();
+  const close = () => {
+    menu.remove();
+    document.removeEventListener("mousedown", outside, true);
+    document.removeEventListener("keydown", onKey, true);
+  };
+  menu._close = close;
+  const outside = e => { if (!menu.contains(e.target) && !btn.contains(e.target)) close(); };
+  const onKey = e => { if (e.key === "Escape") { e.preventDefault(); close(); } };
+  document.body.appendChild(menu);
+  const r = btn.getBoundingClientRect();
+  menu.style.top = r.bottom + 6 + "px";
+  menu.style.left = Math.max(8, Math.min(r.right - menu.offsetWidth, window.innerWidth - menu.offsetWidth - 8)) + "px";
+  setTimeout(() => {
+    document.addEventListener("mousedown", outside, true);
+    document.addEventListener("keydown", onKey, true);
+  });
+}
+
+// Settings -> Spelling: the default languages and the user's own words
+async function renderSpellSettings() {
+  const box = document.getElementById("spellSettings");
+  try { spell.info = await (await fetch("/api/spell")).json(); } catch (e) { /* keep what we had */ }
+  const info = spell.info || { hunspell: false, dictionaries: [], words: [] };
+  if (!info.hunspell || !info.dictionaries.length) {
+    box.innerHTML = `<p style="margin:6px 0 0;">${info.hunspell ? "No spelling dictionaries are installed." : "Spell checking needs the hunspell program."}
+      Run Chartae's <code>install.sh</code> again to add English and Portuguese, or install others with pacman, e.g. <code>sudo pacman -S ${info.hunspell ? "" : "hunspell "}hunspell-en_gb</code>, then reopen Settings.</p>`;
+    return;
+  }
+  const cur = new Set(spellDefaultLangs());
+  box.innerHTML = `<p style="margin:4px 0 2px;">Check the spelling of reading notes and documents in:</p>` +
+    info.dictionaries.map(c => `<label><input type="checkbox" value="${escapeHtml(c)}"${cur.has(c) ? " checked" : ""}> ${escapeHtml(spellLangName(c))}</label>`).join("") +
+    `<p style="margin:6px 0 10px;">A word is right if any of these has it. Each document can have its own languages, from the ✓ button above the editor; with none ticked, spell checking is off. Other languages: install their <code>hunspell-…</code> package.</p>
+    <label for="spellWordsInput" style="cursor:default;">Your dictionary - words never marked, one per line</label>
+    <textarea id="spellWordsInput" spellcheck="false"></textarea>`;
+  box.querySelectorAll("input[type=checkbox]").forEach(inp => inp.addEventListener("change", () => {
+    lsSet("chartae-spell-langs", JSON.stringify([...box.querySelectorAll("input[type=checkbox]:checked")].map(i => i.value)));
+    spellLayoutChanged();
+  }));
+  const words = document.getElementById("spellWordsInput");
+  words.value = (info.words || []).join("\n");
+  words.addEventListener("change", () => spellSaveWords({ words: words.value.split("\n") }));
+}
+document.getElementById("settingsBtn").addEventListener("click", renderSpellSettings);
 
 // ---- global search (home screen: annotations across the whole library) ----
 let globalNotesCache = [];

@@ -41,8 +41,20 @@ SERVICE_UNIT="$COMMAND_NAME.service"
 # pacman packages the app needs besides Python itself
 SYSTEM_PKGS=(python)
 # nice to have: installed if missing, but the app works without them
-# (inter-font: the typeface of Settings -> Style -> Modern)
-OPTIONAL_PKGS=(inter-font)
+# (inter-font: the typeface of Settings -> Style -> Modern; hunspell: the
+# spell checker the writing editor uses)
+OPTIONAL_PKGS=(inter-font hunspell)
+# spelling dictionaries installed when the language has none yet:
+# English from the Arch repos...
+EN_DICT_PKG="hunspell-en_gb"
+# ...and European Portuguese with the pre-1990-agreement spelling, which
+# Arch only has in the AUR (and that package needs qt6-webengine just to
+# build), so it comes straight from its upstream, the same source the AUR
+# package uses, into the directory hunspell searches for local additions
+PT_DICT_NAME="pt_PT-preao"
+PT_DICT_URL="https://natura.di.uminho.pt/download/sources/Dictionaries/hunspell/LATEST/hunspell-pt_PT-preao-latest.tar.gz"
+LOCAL_DICT_DIR="/usr/local/share/hunspell"
+DICT_DIRS=("$HOME/.local/share/hunspell" "$LOCAL_DICT_DIR" /usr/share/hunspell /usr/share/myspell/dicts)
 
 GREEN='\033[0;32m'; RED='\033[0;31m'; YELLOW='\033[1;33m'; NC='\033[0m'
 
@@ -247,6 +259,48 @@ check_system_deps() {
     fi
 }
 
+have_dict() {
+    # is there a dictionary whose file name matches this glob (e.g. "en_*")?
+    local d f
+    for d in "${DICT_DIRS[@]}"; do
+        for f in "$d"/$1.dic; do
+            [ -e "$f" ] && return 0
+        done
+    done
+    return 1
+}
+
+install_dictionaries() {
+    # English and pre-agreement European Portuguese for the spell checker,
+    # each only when no dictionary for it is there yet. Never fatal: without
+    # them the app works, the spell checker just has fewer languages.
+    if ! have_dict "en_*"; then
+        if command -v pacman >/dev/null 2>&1; then
+            info "Installing English spelling dictionaries ($EN_DICT_PKG) with pacman (needs sudo)"
+            sudo pacman -S --needed --noconfirm "$EN_DICT_PKG" \
+                || warn "Could not install $EN_DICT_PKG - try 'sudo pacman -Syu $EN_DICT_PKG'"
+        else
+            warn "No English spelling dictionary found - install your distro's hunspell English dictionary"
+        fi
+    fi
+    if ! have_dict "$PT_DICT_NAME"; then
+        local tmp files
+        tmp="$(mktemp -d)"
+        info "Downloading the Portuguese (pre-agreement) spelling dictionary into $LOCAL_DICT_DIR (needs sudo)"
+        if curl -fsSL --max-time 120 -o "$tmp/dict.tar.gz" "$PT_DICT_URL" \
+            && mkdir "$tmp/x" && tar -xzf "$tmp/dict.tar.gz" -C "$tmp/x" --no-same-owner \
+            && files="$(find "$tmp/x" -type f \( -name "$PT_DICT_NAME.aff" -o -name "$PT_DICT_NAME.dic" \))" \
+            && [ "$(printf '%s\n' "$files" | grep -c .)" -eq 2 ]; then
+            # shellcheck disable=SC2086
+            sudo install -Dm644 $files -t "$LOCAL_DICT_DIR"
+            info "Installed $LOCAL_DICT_DIR/$PT_DICT_NAME.{aff,dic}"
+        else
+            warn "Could not download the Portuguese dictionary - from the AUR: hunspell-pt_pt-preao"
+        fi
+        rm -rf "$tmp"
+    fi
+}
+
 stage_files() {
     # Copy the new app files into $INSTALL_DIR.new first, so a failed copy
     # leaves the current install untouched (swap_in_staged moves it into place)
@@ -393,6 +447,7 @@ main() {
     fi
 
     check_system_deps
+    install_dictionaries
     stage_files "$source_dir"
     # stopped only once the new files are staged, so it's down as briefly as possible
     local restart_args
