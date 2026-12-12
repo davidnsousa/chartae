@@ -205,6 +205,28 @@ def save_manifest(data_dir: Path, manifest: dict):
     (data_dir / "manifest.json").write_text(json.dumps(manifest, indent=2))
 
 
+def remember_openalex_ids(data_dir: Path, found: dict):
+    """Save the OpenAlex ids found for library PDFs ({hash: "W123..."}), so
+    later lookups go straight to the work instead of searching by DOI or
+    title again. A PDF whose id is already set is left alone."""
+    found = {h: w.rstrip("/").rsplit("/", 1)[-1] for h, w in found.items() if w}
+    found = {h: w for h, w in found.items() if re.fullmatch(r"W\d+", w)}
+    if not found:
+        return
+    try:
+        manifest = load_manifest(data_dir)
+        changed = False
+        for h, w in found.items():
+            meta = (manifest.get(h) or {}).get("metadata")
+            if meta is not None and not meta.get("openalex_id"):
+                meta["openalex_id"] = "https://openalex.org/" + w
+                changed = True
+        if changed:
+            save_manifest(data_dir, manifest)
+    except Exception:
+        pass
+
+
 # ---------- folders (a purely logical grouping layer over the library) ----------
 # A PDF's on-disk location under data_dir/library never changes because of
 # folders - "folder" is just a string field on its manifest entry (e.g.
@@ -2739,7 +2761,7 @@ def api_graph():
     return {"nodes": nodes, "edges": edges}
 
 
-CITED_BY_MAX_AGE = datetime.timedelta(days=7)
+CITED_BY_MAX_AGE = datetime.timedelta(days=30)  # counts change slowly
 
 
 @app.get("/api/graph/cited-by")
@@ -2747,7 +2769,7 @@ def api_graph_cited_by():
     """How often each library document is cited worldwide, per OpenAlex
     (for the graph's "Citations (OpenAlex)" coloring). Looked up by
     OpenAlex id or DOI, 50 per request, and cached in cited_by_cache.json
-    for a week; documents with neither, or that OpenAlex doesn't know,
+    for a month; documents with neither, or that OpenAlex doesn't know,
     are left out."""
     data_dir = get_data_dir()
     if data_dir is None:
@@ -2776,6 +2798,7 @@ def api_graph_cited_by():
         elif doi:
             by_doi[doi] = h
     dirty = False
+    new_ids = {}
     for field, wanted in (("openalex", by_oa), ("doi", by_doi)):
         keys = list(wanted)
         for i in range(0, len(keys), 50):
@@ -2804,6 +2827,9 @@ def api_graph_cited_by():
                 h = wanted.get(key)
                 if h:
                     cache[h] = {"n": int(work.get("cited_by_count") or 0), "t": now.isoformat()}
+                    if field == "doi":
+                        new_ids[h] = work.get("id") or ""
+    remember_openalex_ids(data_dir, new_ids)
     if dirty:
         try:
             cache_path.write_text(json.dumps(cache))
@@ -2962,12 +2988,15 @@ def _find_crossref_doi(meta: dict) -> str:
 
 
 def collect_references(meta: dict, kind: str, source: str) -> dict:
-    """{"items": [...], "total": n, "error": msg} for kind "cites" or "citedby"."""
+    """{"items": [...], "total": n, "error": msg} for kind "cites" or "citedby".
+    With source "openalex", "openalex_id" in the result is the work found."""
     if source == "openalex":
         root = _find_openalex_work(meta)
         if root is None:
             return {"items": [], "total": 0, "error": "OpenAlex doesn't know this document - check its title or DOI."}
         root_id = (root.get("id") or "").rsplit("/", 1)[-1]
+        if not meta.get("openalex_id"):
+            meta["found_openalex_id"] = root_id
         if kind == "cites":
             ids = [i.rsplit("/", 1)[-1] for i in (root.get("referenced_works") or [])]
             works = _openalex_batch("openalex", ids[:REFS_CITES_LIMIT])
@@ -3048,8 +3077,9 @@ def api_references(hash: str = "", kind: str = "cites", source: str = "openalex"
     meta = entry.get("metadata") or {}
     cache_dir = data_dir / "references"
     cache_path = cache_dir / f"{file_hash}-{source}-{kind}.json"
-    # the cache is only good for the metadata it was looked up with
-    lookup_key = "|".join([clean_doi(meta.get("doi") or "").lower(), meta.get("openalex_id") or "", meta.get("title") or ""])
+    # the cache is only good for the metadata it was looked up with (the
+    # saved OpenAlex id follows these two: it is cleared when either changes)
+    lookup_key = "|".join([clean_doi(meta.get("doi") or "").lower(), meta.get("title") or ""])
     data = None
     if not refresh:
         try:
@@ -3064,6 +3094,8 @@ def api_references(hash: str = "", kind: str = "cites", source: str = "openalex"
             data = collect_references(meta, kind, source)
         except Exception as e:
             return {"ok": False, "error": f"Lookup failed: {e}"}
+        if meta.get("found_openalex_id"):
+            remember_openalex_ids(data_dir, {file_hash: meta.pop("found_openalex_id")})
         if not data.get("error"):
             try:
                 cache_dir.mkdir(parents=True, exist_ok=True)
@@ -3979,6 +4011,9 @@ def apply_metadata(data_dir: Path, entry: dict, payload: dict) -> dict:
     its APA/BibTeX and rename its file to match. The caller saves the manifest."""
     meta = dict(EMPTY_METADATA)
     meta.update(entry.get("metadata", {}))
+    if (("doi" in payload and clean_doi(payload["doi"] or "").lower() != clean_doi(meta.get("doi") or "").lower())
+            or ("title" in payload and (payload["title"] or "").strip() != (meta.get("title") or "").strip())):
+        meta["openalex_id"] = ""
     for field in ("type", "title", "year", "journal", "doi", "volume", "issue",
                   "first_page", "last_page", "publisher", "edition", "isbn",
                   "url", "report_number"):
