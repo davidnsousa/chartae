@@ -1913,16 +1913,20 @@ async def api_set_config(payload: dict):
 
 
 @app.get("/api/doc")
-def api_doc():
+def api_doc(hash: str = None):
+    """The current document or, for the side pane, the one it names."""
     if get_data_dir() is None:
         return JSONResponse({"ready": False})
     ensure_current_doc()
-    if CURRENT_HASH is None:
+    file_hash = (hash or "").strip() or CURRENT_HASH
+    if file_hash is None:
         return {"ready": False}
     data_dir = get_data_dir()
     manifest = load_manifest(data_dir)
-    entry = manifest.get(CURRENT_HASH, {})
-    return {"ready": True, "hash": CURRENT_HASH, "filename": entry.get("filename", "untitled.pdf")}
+    if hash and file_hash not in manifest:
+        return {"ready": False}
+    entry = manifest.get(file_hash, {})
+    return {"ready": True, "hash": file_hash, "filename": entry.get("filename", "untitled.pdf")}
 
 
 @app.get("/api/library")
@@ -1969,7 +1973,8 @@ async def api_select(payload: dict):
         return JSONResponse({"ok": False, "error": "unknown document"}, status_code=404)
     manifest[file_hash]["last_opened"] = datetime.datetime.now().isoformat()
     save_manifest(data_dir, manifest)
-    CURRENT_HASH = file_hash
+    if not payload.get("side"):  # the side pane keeps track of its own document
+        CURRENT_HASH = file_hash
     return {"ok": True, "hash": file_hash, "filename": manifest[file_hash]["filename"]}
 
 
@@ -3921,31 +3926,33 @@ def api_notes_context(payload: dict):
 
 
 @app.get("/api/metadata")
-def api_get_metadata():
+def api_get_metadata(hash: str = None):
     ensure_current_doc()
     data_dir = get_data_dir()
-    if data_dir is None or CURRENT_HASH is None:
+    file_hash = (hash or "").strip() or CURRENT_HASH
+    if data_dir is None or file_hash is None:
         return JSONResponse(dict(EMPTY_METADATA))
     manifest = load_manifest(data_dir)
-    entry = manifest.get(CURRENT_HASH, {})
+    entry = manifest.get(file_hash, {})
     return entry.get("metadata", dict(EMPTY_METADATA))
 
 
 @app.get("/api/metadata/candidates")
-def api_get_candidates():
+def api_get_candidates(hash: str = None):
     ensure_current_doc()
     data_dir = get_data_dir()
-    if data_dir is None or CURRENT_HASH is None:
+    file_hash = (hash or "").strip() or CURRENT_HASH
+    if data_dir is None or file_hash is None:
         return JSONResponse({"candidates": []})
     manifest = load_manifest(data_dir)
-    entry = manifest.get(CURRENT_HASH, {})
+    entry = manifest.get(file_hash, {})
     return {"candidates": entry.get("metadata_candidates", [])}
 
 
 @app.post("/api/metadata/candidates/refresh")
 def api_refresh_candidates(payload: dict):
     data_dir = get_data_dir()
-    file_hash = CURRENT_HASH  # it can change while the search runs
+    file_hash = ((payload or {}).get("hash") or "").strip() or CURRENT_HASH  # which can change while the search runs
     if data_dir is None or file_hash is None:
         return JSONResponse({"ok": False, "error": "no document open"}, status_code=400)
     manifest = load_manifest(data_dir)

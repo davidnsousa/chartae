@@ -127,9 +127,6 @@
   .lib-tab-title, .lib-tab-annots, body.has-toc.lib-index .lib-tab-index { opacity: 1; border-bottom-color: var(--accent); }
   body.has-toc.lib-index .lib-tab-annots { opacity: 0.55; border-bottom-color: transparent; }
   body:not(.has-toc) .lib-tab-index { display: none; }
-  /* The Reading notes tab's side panel is File annotations only (no Index). */
-  body.doc-reading .lib-tab-index, body.doc-reading #libIndexPane { display: none !important; }
-  body.doc-reading .lib-tab-annots { opacity: 1 !important; border-bottom-color: var(--accent) !important; }
   #libIndexPane { display: none; }
   body.has-toc.lib-index #libIndexPane { display: flex; }
   #libIndexList { flex: 1; min-height: 0; overflow-y: auto; padding: 0 8px 12px; }
@@ -142,17 +139,20 @@
   .lib-index-page { flex: none; font-size: calc(11px * var(--ui-scale)); color: var(--faint); font-variant-numeric: tabular-nums; }
   .lib-pane { flex: 1; min-height: 0; display: flex; flex-direction: column; }
   #sideAnnotationsList { flex: 1; min-height: 0; overflow-y: auto; margin-top: 0; padding: 0 12px 12px; }
-  body.has-toc.lib-index:not(.doc-reading) #libAnnotsPane { display: none; } /* Reading notes has no Index: always annotations */
+  body.has-toc.lib-index #libAnnotsPane { display: none; }
   #sideAnnotationsFilter, #libAllFilter { flex-direction: column; align-items: flex-start; flex-wrap: nowrap; } /* wrap would push the tags into a clipped second column once max-height is reached; scroll instead */
   #libAllPane, .lib-tab-all { display: none; }
   #libAllList { flex: 1; min-height: 0; overflow-y: auto; padding: 0 12px 12px; }
   .pdf-annot-doc-divider { position: sticky; top: 0; z-index: 1; background: var(--bg); padding: 8px 0 4px; font-size: calc(11.5px * var(--ui-scale)); font-weight: 600; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: default; }
   .pdf-annot-page { font-size: calc(10.5px * var(--ui-scale)); color: var(--faint); margin-right: 4px; font-variant-numeric: tabular-nums; }
   /* a writing: the side panel lists the whole library's annotations instead of one PDF's */
-  body.writing-doc #libAnnotsPane, body.writing-doc #libIndexPane, body.writing-doc #libLibraryPane,
-  body.writing-doc .lib-tab-annots, body.writing-doc .lib-tab-index { display: none !important; }
+  body.writing-doc #libAnnotsPane, body.writing-doc #libLibraryPane,
+  body.writing-doc .lib-tab-annots { display: none !important; }
   body.writing-doc #libAllPane { display: flex; }
   body.writing-doc .lib-tab-all { display: inline-block; }
+  body.writing-doc.has-toc.lib-index #libAllPane { display: none; }
+  body.writing-doc.has-toc .lib-tab-all { cursor: pointer; }
+  body.writing-doc.has-toc.lib-index .lib-tab-all { opacity: 0.55; border-bottom-color: transparent; }
   .lib-filters-btn { margin-left: auto; line-height: 0; padding: 3px 5px; }
   .lib-filters-btn + #libHideBtn { margin-left: 0; }
   body.side-filters-off .lib-filters-btn { opacity: 0.45; }
@@ -881,6 +881,77 @@
   /* PDF viewer tab */
   .pdf-tab-layout { display: flex; gap: 20px; align-items: flex-start; }
   #pdfViewerScroll { flex: 1; min-width: 0; }
+  /* Split view: the PDF and the reading notes side by side, each scrolling
+     on its own (elsewhere #main scrolls - see docScroller). */
+  body.split-view #main { overflow: hidden; padding: 0; }
+  body.split-view #docContent { display: flex !important; height: 100%; }
+  body.split-view #pdfTabPanel, body.split-view #readingTabPanel { min-width: 0; box-sizing: border-box; overflow: auto; padding: 24px; }
+  body.split-view #pdfTabPanel { flex: none; width: calc(var(--split, 0.5) * 100%); }
+  body.split-view #readingTabPanel { flex: 1; container-type: inline-size; }
+  #splitResizer { display: none; flex: none; width: 7px; margin: 0 -3px; z-index: 6; cursor: col-resize; }
+  #splitResizer::before { content: ""; display: block; width: 1px; height: 100%; margin: 0 auto; background: var(--border); }
+  body.split-view #splitResizer { display: block; }
+  #splitResizer:hover, #splitResizer.dragging { background: color-mix(in srgb, var(--accent) 45%, transparent); }
+  body.split-resizing { cursor: col-resize; user-select: none; }
+  .split-btn { margin: 0 4px; align-self: center; }
+
+  /* Two tabs side by side: #mainCol is the page's own document (or main tab),
+     #sideCol the other one, in an iframe. */
+  #workArea { flex: 1; min-height: 0; display: flex; position: relative; }
+  #mainCol { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  #mainCol .body-row { min-height: 0; }
+  #sideCol { display: none; flex: none; width: calc((1 - var(--side, 0.5)) * 100%); }
+  /* The iframe covers the whole area, see-through, and is clipped to the parts
+     it uses (see layoutSide): the right side and, when the left panel is
+     showing its document, that panel's place. */
+  #sideCol iframe { position: absolute; z-index: 1; inset: 0; width: 100%; height: 100%; border: none; }
+  :root:has(> body.side-pane), body.side-pane { background: transparent; }
+  body.side-pane #mainCol { margin-left: var(--pane-left, 50%); background: var(--bg); }
+  body.side-pane.panel-shared #library, body.side-pane.panel-shared #libShowBtn { display: none !important; }
+  body.side-pane.panel-shared.panel-here #library { display: flex !important; position: fixed; left: 0; top: var(--panel-top, 0); bottom: 0; }
+  body.panel-from-side #library { visibility: hidden; }
+  body.panel-reserve:not(.lib-hidden) .body-row { padding-left: 260px; }
+  body.has-doc.panel-reserve.lib-hidden #libShowBtn { display: block !important; }
+  /* whose panel it is */
+  #libDocName { display: none; flex: none; padding: 9px 14px 0; font-size: calc(11.5px * var(--ui-scale)); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #libDocName span { font-weight: 400; color: var(--muted); }
+  body.side-open #libDocName, body.panel-shared #libDocName { display: block; }
+  body.not-in-use .doc-bar .doc-tab.active { border-bottom-color: var(--faint); }
+  #sideResizer { display: none; flex: none; width: 7px; margin: 0 -3px; z-index: 7; cursor: col-resize; }
+  #sideResizer::before { content: ""; display: block; width: 1px; height: 100%; margin: 0 auto; background: var(--border); }
+  #sideResizer:hover, #sideResizer.dragging { background: color-mix(in srgb, var(--accent) 45%, transparent); }
+  body.side-open #sideCol, body.side-open #sideResizer { display: block; }
+  body.split-resizing iframe { pointer-events: none; }
+  body.side-open .doc-bar, body.side-pane .doc-bar { flex-wrap: wrap; row-gap: 2px; }
+  body.side-open #docName, body.side-pane #docName { max-width: 110px; }
+  body.side-open .doc-bar > *, body.side-pane .doc-bar > * { margin-left: 0; }
+  body.side-open .doc-bar .export-menu, body.side-pane .doc-bar .export-menu { margin-left: auto; }
+  body.side-pane > header, body.side-pane #emptyState { display: none !important; }
+  #sideCloseBtn { display: none; }
+  body.side-pane .doc-bar { position: relative; padding-right: 46px; }
+  body.side-pane #sideCloseBtn { display: block; position: absolute; top: 8px; right: 12px; }
+  body.side-open .export-btn, body.side-pane .export-btn { font-size: 0; gap: 0; padding: 6px 8px; } /* its icon only */
+  #sideToggleBtn { flex: none; align-self: center; line-height: 0; padding: 5px 7px; margin-left: 2px; background: transparent; color: var(--muted); border-radius: 6px; }
+  #sideToggleBtn:hover { color: var(--text); background: var(--hover); }
+  #sideToggleBtn[aria-pressed="true"] { color: var(--accent); }
+  /* the other tab on screen: shown, but not the one in use */
+  .open-doc-tab.shown { color: var(--text); background: color-mix(in srgb, var(--bg) 55%, transparent); }
+  .open-doc-tab.shown svg { color: var(--accent); }
+  /* where a dragged tab can be dropped */
+  #sideDrop {
+    display: none; position: absolute; z-index: 50; top: 0; bottom: 0; right: 0; width: 50%; align-items: center; justify-content: center;
+    background: color-mix(in srgb, var(--accent) 14%, transparent); outline: 2px dashed var(--accent); outline-offset: -10px;
+    color: var(--text); font-size: calc(14px * var(--ui-scale));
+  }
+  body.tab-dragging #sideDrop { display: flex; }
+  #sideDrop.over { background: color-mix(in srgb, var(--accent) 28%, transparent); }
+  #sideDrop span { padding: 8px 14px; border-radius: 8px; background: var(--panel); pointer-events: none; }
+  /* the notes bar in a narrow pane: formatting buttons on a row of their own */
+  @container (max-width: 860px) {
+    body.split-view .reading-editor-toolbar { grid-template-columns: auto 1fr; gap: 6px 12px; }
+    body.split-view .md-toolbar { grid-row: 2; grid-column: 1 / -1; justify-content: flex-start; }
+    body.split-view .reading-bar-end { flex-wrap: wrap; justify-content: flex-end; }
+  }
   .panel-show-btn { display: none; align-self: flex-start; width: 22px; padding: 10px 0; border-radius: 0 8px 8px 0; background: var(--panel); border: 1px solid var(--border); border-left: none; font-size: calc(16px * var(--ui-scale)); line-height: 1; cursor: pointer; opacity: 0.7; }
   .panel-show-btn:hover { opacity: 1; background: var(--btn); }
   body.lib-hidden #library { display: none; }
@@ -1174,6 +1245,9 @@
     position: relative; margin: 0 auto 16px; background: #fff;
     border: 1px solid var(--border); box-shadow: 0 2px 10px rgba(0,0,0,0.3);
   }
+  /* Pages out of view aren't laid out: their text alone (every page has its
+     own, for find-in-page) took most of the memory of a long PDF. */
+  .pdfPage { content-visibility: auto; }
   .pdfPage canvas { display: block; }
   /* Page appearance (brightness / warmth / dark page) - the whole page, so
      highlights and the selection are toned along with it. */
@@ -1514,18 +1588,34 @@
 var SETTINGS_PREFIX = "chartae-";
 var appSettings = (window.SAVED_SETTINGS && window.SAVED_SETTINGS.values) || {};
 var settingsPending = {}, settingsTimer = 0;
+// The side pane (two tabs side by side) is this same page in an iframe, with
+// ?side=<document>. HOST is then the main page: it has the top bar and the
+// tabs, and the settings, which the pane reads and writes there. A few are
+// the pane's own.
+var HOST = null;
+try { if (window.parent !== window && window.parent.chartaeMain) HOST = window.parent; } catch (e) {}
+if (!HOST) window.chartaeMain = true;
+else document.documentElement.style.setProperty("--pane-left", HOST.document.getElementById("sideCol").offsetLeft + "px");
+var SIDE_OWN = { "chartae-hide-library": "1", "chartae-split": "0.5" }; // and how each starts
 function settingName(k) { return k.indexOf(SETTINGS_PREFIX) === 0 ? k.slice(SETTINGS_PREFIX.length) : k; }
 function lsGet(k) {
+  if (HOST) {
+    if (!(k in SIDE_OWN)) return HOST.lsGet(k);
+    var own = HOST.lsGet(k + "-side");
+    return own === null ? SIDE_OWN[k] : own;
+  }
   var n = settingName(k);
   return Object.prototype.hasOwnProperty.call(appSettings, n) ? appSettings[n] : null;
 }
 function lsSet(k, v) {
+  if (HOST) return HOST.lsSet(k in SIDE_OWN ? k + "-side" : k, v);
   var n = settingName(k);
   v = String(v);
   if (appSettings[n] === v) return;
   appSettings[n] = v; queueSetting(n, v);
 }
 function lsRemove(k) {
+  if (HOST) return HOST.lsRemove(k in SIDE_OWN ? k + "-side" : k);
   var n = settingName(k);
   if (!Object.prototype.hasOwnProperty.call(appSettings, n)) return;
   delete appSettings[n]; queueSetting(n, null);
@@ -1563,6 +1653,7 @@ addEventListener("pagehide", function () { flushSettings(true); });
 </script>
 </head>
 <body>
+<script>if (HOST) document.body.classList.add("side-pane");</script>
 <div id="loadingOverlay" aria-live="polite"><div class="loading-note"><span class="loading-spinner"></span>Loading…</div></div>
 <header>
   <h1>Chartae</h1>
@@ -1573,6 +1664,9 @@ addEventListener("pagehide", function () { flushSettings(true); });
   </div>
   <!-- documents you have open, as tabs (see renderOpenDocTabs) -->
   <div id="openDocTabs" class="open-doc-tabs"></div>
+  <button id="sideToggleBtn" type="button" style="display:none;" aria-pressed="false">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="8" height="14" rx="1.5"/><rect x="13" y="5" width="8" height="14" rx="1.5"/></svg>
+  </button>
   <div style="margin-left:auto; display:flex; gap:14px; align-items:center;">
     <span id="updateNotice" hidden style="color: var(--secondary); white-space: nowrap; font-size: calc(12px * var(--ui-scale));">update available: git pull and run install.sh</span>
     <span id="status"></span>
@@ -1587,6 +1681,8 @@ addEventListener("pagehide", function () { flushSettings(true); });
   </div>
 </header>
 
+<div id="workArea">
+<div id="mainCol">
 <!-- the open document's own bar: its name, Overview / PDF / Reading notes, zoom, page -->
 <div id="docBar" class="doc-bar" style="display:none;">
   <span id="docName"></span>
@@ -1594,6 +1690,9 @@ addEventListener("pagehide", function () { flushSettings(true); });
     <button class="doc-tab active" id="notesTabBtn">Overview</button>
     <button class="doc-tab" id="pdfTabBtn">PDF</button>
     <button class="doc-tab" id="readingTabBtn">Reading notes</button>
+    <button class="reading-page-btn split-btn" id="splitViewBtn" type="button" title="Show the PDF and the reading notes side by side" aria-pressed="false">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16"/></svg>Split
+    </button>
   </div>
   <div class="zoom-controls" id="zoomControls" style="display:none;">
     <button class="zoom-btn" id="zoomOutBtn" title="Zoom out">−</button>
@@ -1633,14 +1732,16 @@ addEventListener("pagehide", function () { flushSettings(true); });
       <button class="export-opt" data-annotations="0"><b>Without annotations</b><span>A clean copy of the original pages</span></button>
     </div>
   </div>
+  <button class="zoom-btn" id="sideCloseBtn" title="Close this side (the tab stays open)" aria-label="Close this side">✕</button>
 </div>
 
 <div class="body-row">
   <div id="library">
+    <div id="libDocName"></div>
     <div class="lib-tabs">
       <button class="lib-tab lib-tab-annots" id="libTabAnnots">File annotations</button>
+      <span class="lib-tab lib-tab-title lib-tab-all" id="libTabAll">Library annotations</span>
       <button class="lib-tab lib-tab-index" id="libTabIndex">Index</button>
-      <span class="lib-tab lib-tab-title lib-tab-all">Library annotations</span>
       <button id="libFiltersBtn" class="lib-new-folder-btn lib-filters-btn" title="Show or hide the color and tag filters" aria-label="Filters" aria-pressed="true"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18l-7 8v6l-4 2v-8z"/></svg></button>
       <button id="libHideBtn" class="lib-new-folder-btn" title="Hide side panel">&lsaquo;</button>
     </div>
@@ -1825,6 +1926,8 @@ addEventListener("pagehide", function () { flushSettings(true); });
           <div id="pdfViewerScroll"><div class="pdf-loading">Loading PDF…</div></div>
         </div>
       </div>
+
+      <div id="splitResizer" title="Drag to resize"></div>
 
       <div id="readingTabPanel" style="display:none;">
         <div class="pdf-tab-layout">
@@ -2044,6 +2147,11 @@ addEventListener("pagehide", function () { flushSettings(true); });
     </div>
   </aside>
 </div>
+</div><!-- mainCol -->
+<div id="sideResizer" title="Drag to resize"></div>
+<div id="sideCol"></div>
+<div id="sideDrop"><span>Show side by side</span></div>
+</div><!-- workArea -->
 
 <div class="modal-backdrop" id="colorsModal">
   <div class="modal">
@@ -2352,7 +2460,7 @@ document.addEventListener("click", (e) => {
 // references that didn't before).
 function refreshReadingPreview() {
   const pv = document.getElementById("readingNotesPreview");
-  if (pv && pv.style.display !== "none" && activeDocTab() === "reading") setReadingModePreview();
+  if (pv && pv.style.display !== "none" && (activeDocTab() === "reading" || isSplitView())) setReadingModePreview();
 }
 
 // Surnames compared case-blind and with any dash (‐ – —) as a plain hyphen.
@@ -2549,6 +2657,7 @@ async function refreshLibrary() {
 // the home one currently is, so a change made in either place can refresh
 // both instead of leaving one stale.
 function isHomeLibraryTabVisible() {
+  if (HOST) return false;
   return document.getElementById("homeLibraryPanel").style.display !== "none";
 }
 
@@ -2599,6 +2708,7 @@ function nodeHasMatch(node, query) {
 }
 
 function renderLibraryList() {
+  if (HOST) return; // the side pane shows no library
   const query = (document.getElementById("librarySearchInput").value || "").trim();
   const list = document.getElementById("libraryList");
   const tree = buildLibraryTree(libraryFoldersCache, libraryItemsCache);
@@ -2981,14 +3091,25 @@ async function deleteDoc(hash, filename) {
 }
 
 async function selectDoc(hash) {
-  if (hash && hash.startsWith("w:")) { await openWriting(hash.slice(2)); return; }
+  if (hash && hash.startsWith("w:")) { if (!focusPaneShowing(hash)) await openWriting(hash.slice(2)); return; }
+  if (focusPaneShowing(hash)) return;
+  if (await selectOnServer(hash)) await openCurrentDoc();
+}
+// The server remembers the main page's document; the side pane its own.
+let sidePaneHash = null;
+async function selectOnServer(hash) {
   const res = await fetch("/api/select", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ hash })
+    body: JSON.stringify({ hash, side: !!HOST })
   });
-  const data = await res.json();
-  if (data.ok) await openCurrentDoc();
+  const ok = !!(await res.json()).ok;
+  if (ok && HOST) sidePaneHash = hash;
+  return ok;
+}
+async function deselectOnServer() {
+  if (HOST) sidePaneHash = null;
+  else await fetch("/api/deselect", { method: "POST" });
 }
 
 function updateHeaderNav(hasDoc) {
@@ -3002,9 +3123,11 @@ function updateHeaderNav(hasDoc) {
   document.body.classList.toggle("home-library", !hasDoc && isHomeLibraryTabVisible());
   document.body.classList.toggle("has-doc", !!hasDoc);
   if (!hasDoc) {
+    setSplitLayout(false); // the main tabs scroll in #main
     document.getElementById("zoomControls").style.display = "none";
     document.getElementById("pageNav").style.display = "none";
   }
+  (HOST || window).layoutSide();
   if (hasDoc) stopGraph();
   else if (document.getElementById("homeGraphPanel").style.display !== "none") openGraph();
 }
@@ -3014,13 +3137,19 @@ function updateHeaderNav(hasDoc) {
 let lastHomeTab = "library";
 let openDocs = [];       // hashes, in tab order
 let docSubTabs = {};     // hash -> "notes" | "pdf" | "reading"
+let docSplit = {};       // hash -> 1 for those whose PDF and notes show side by side
 try {
   openDocs = JSON.parse(lsGet("chartae-open-docs") || "[]");
   docSubTabs = JSON.parse(lsGet("chartae-doc-subtabs") || "{}");
+  docSplit = JSON.parse(lsGet("chartae-doc-split") || "{}");
 } catch (e) { /* start with no tabs */ }
+// The side pane uses the main page's own copies, so neither saves over the other's.
+if (HOST) ({ docSubTabs, docSplit } = HOST.chartaeShared);
+else window.chartaeShared = { docSubTabs, docSplit };
 function saveOpenDocs() {
-  lsSet("chartae-open-docs", JSON.stringify(openDocs));
+  if (!HOST) lsSet("chartae-open-docs", JSON.stringify(openDocs)); // the tabs are the main page's
   lsSet("chartae-doc-subtabs", JSON.stringify(docSubTabs));
+  lsSet("chartae-doc-split", JSON.stringify(docSplit));
 }
 
 const DOC_TAB_ICON = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h8l5 5v12a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M14 3v5h5"/></svg>`;
@@ -3047,15 +3176,18 @@ function docTabLabels(hashes) {
 }
 
 function renderOpenDocTabs() {
+  if (HOST) return;
   // drop tabs for PDFs that have left the library
   if (libraryItemsCache.length) {
     const kept = openDocs.filter(h => h.startsWith("w:") ? (!writingLoaded || !!writingById(h.slice(2))) : libraryItemsCache.some(i => i.hash === h));
     if (kept.length !== openDocs.length) { openDocs = kept; saveOpenDocs(); }
+    if (sideDoc && !kept.includes(sideDoc)) closeSide();
   }
+  const inUse = sideDoc && sideInUse ? sideDoc : activeDocKey(), other = !sideDoc ? null : sideInUse ? activeDocKey() : sideDoc;
   const bar = document.getElementById("openDocTabs");
   const { labels, full } = docTabLabels(openDocs);
   bar.innerHTML = openDocs.map(h => `
-    <div class="open-doc-tab${h === activeDocKey() ? " active" : ""}" data-hash="${h}" title="${escapeHtml(full[h])}">
+    <div class="open-doc-tab${h === inUse ? " active" : h === other ? " shown" : ""}" draggable="true" data-hash="${h}" title="${escapeHtml(full[h])}">
       ${h.startsWith("w:") ? PEN_ICON : DOC_TAB_ICON}<span class="open-doc-tab-label">${escapeHtml(labels[h])}</span>
       <button class="open-doc-tab-close" title="Close" aria-label="Close">✕</button>
     </div>`).join("");
@@ -3064,15 +3196,35 @@ function renderOpenDocTabs() {
     const h = tab.dataset.hash;
     tab.addEventListener("click", e => {
       if (e.target.closest(".open-doc-tab-close")) closeDocTab(h);
+      else if (sideInUse && h !== activeDocKey() && h !== sideDoc && otherPane()) otherPane().selectDoc(h); // opens in the side in use
       else if (h !== activeDocKey()) selectDoc(h);
+      else setSideInUse(false);
     });
+    tab.addEventListener("contextmenu", e => {
+      e.preventDefault();
+      const opts = [{ label: "Close", run: () => closeDocTab(h) }];
+      if (h !== sideDoc) opts.unshift({ label: "Show side by side", hint: "On the right, next to the tab on screen", run: () => openBeside(h) });
+      else opts.unshift({ label: "Close this side", hint: "The tab stays open", run: () => closeSide() });
+      showClickMenu(e.clientX, e.clientY, opts);
+    });
+    tab.addEventListener("dragstart", e => {
+      e.dataTransfer.setData("application/x-chartae-tab", h);
+      e.dataTransfer.effectAllowed = "move";
+      setTimeout(() => document.body.classList.add("tab-dragging")); // changing the page at once would cancel the drag
+    });
+    tab.addEventListener("dragend", () => document.body.classList.remove("tab-dragging"));
     tab.addEventListener("auxclick", e => { if (e.button === 1) { e.preventDefault(); closeDocTab(h); } }); // middle-click
   });
+  const btn = document.getElementById("sideToggleBtn");
+  btn.style.display = sideDoc || openDocs.some(h => h !== activeDocKey()) ? "" : "none";
+  btn.setAttribute("aria-pressed", !!sideDoc);
+  btn.title = sideDoc ? "Back to one tab at a time" : "Show another tab side by side";
   const active = bar.querySelector(".open-doc-tab.active");
   if (active) active.scrollIntoView({ block: "nearest", inline: "nearest" });
 }
 
 function rememberOpenDoc(hash) {
+  if (HOST) { HOST.sidePaneOpened(hash); return; }
   if (!openDocs.includes(hash)) { openDocs.push(hash); saveOpenDocs(); }
 }
 
@@ -3083,16 +3235,233 @@ async function closeDocTab(hash) {
   if (i < 0) return;
   openDocs.splice(i, 1);
   saveOpenDocs();
+  if (hash === sideDoc) { await closeSide(); return; }
   if (hash !== activeDocKey()) { renderOpenDocTabs(); return; }
-  const next = openDocs[i] || openDocs[i - 1];
+  const rest = openDocs.filter(h => h !== sideDoc);
+  const next = openDocs.slice(i).find(h => h !== sideDoc) || rest[rest.length - 1];
   if (next) { await selectDoc(next); return; }
+  if (sideDoc) { // the only one left: it gets the whole window
+    const left = sideDoc;
+    await closeSide();
+    await selectDoc(left);
+    return;
+  }
   await showHomeTab(lastHomeTab);
+}
+
+// ---- two tabs side by side: the right one is this page again, in an iframe
+// (see HOST), so everything works the same in both. They never show the same
+// document: opening one that the other side has just moves there. A tab
+// clicked in the top bar opens in the side last used. ----
+let sideDoc = null;      // the side pane's document, as in openDocs; null = no side pane
+let sideInUse = false;   // whether the side pane was the last one clicked or typed in
+
+function sideWindow() {
+  const f = document.querySelector("#sideCol iframe");
+  return f && f.contentWindow.sidePaneReady ? f.contentWindow : null;
+}
+// The other pane's page, if there is one, and the document it shows.
+function otherPane() { return HOST || sideWindow(); }
+function otherPaneKey() { return HOST ? HOST.activeDocKey() : sideDoc; }
+
+function focusPaneShowing(key) {
+  if (!key || !(HOST || sideDoc) || otherPaneKey() !== key) return false;
+  (HOST || window).setSideInUse(!HOST);
+  return true;
+}
+function setSideInUse(on) {
+  if (on === sideInUse) return;
+  sideInUse = on;
+  renderOpenDocTabs();
+  layoutSide();
+}
+
+// Places the side pane, and the one left panel both sides share: it belongs
+// to the pane in use or, when that one has none (Overview), to the other. Each
+// page fills its own; only one is seen, in the same spot. With a main tab on
+// the left (Library...) there's nothing to share: the side pane has its own.
+function layoutSide() {
+  const f = document.querySelector("#sideCol iframe"), w = sideWindow();
+  const body = document.body.classList;
+  const wants = b => b.contains("has-doc") && !b.contains("doc-overview");
+  const shared = !!f && body.contains("has-doc");
+  const here = wants(body), there = !!w && wants(w.document.body.classList);
+  const fromSide = shared && there && (sideInUse || !here);
+  body.toggle("panel-from-side", fromSide);
+  body.toggle("panel-reserve", shared && there && !here);
+  body.toggle("not-in-use", !!f && sideInUse);
+  if (!f) return;
+  const box = document.getElementById("workArea").getBoundingClientRect();
+  const left = document.getElementById("sideCol").getBoundingClientRect().left - box.left;
+  const top = document.querySelector(".body-row").getBoundingClientRect().top - box.top;
+  const panel = fromSide && !body.contains("lib-hidden");
+  if (w) {
+    const root = w.document.documentElement.style, b = w.document.body.classList;
+    root.setProperty("--pane-left", left + "px");
+    root.setProperty("--panel-top", top + "px");
+    b.toggle("panel-shared", shared);
+    b.toggle("panel-here", panel);
+    b.toggle("not-in-use", !sideInUse);
+  }
+  // Clicks go through where it's clipped. A menu or dialog of the side pane
+  // may reach past its parts, so nothing is clipped while one is open.
+  const pw = document.getElementById("library").offsetWidth || 260;
+  f.style.clipPath = w && w.popupOpen() ? "none"
+    : panel ? `polygon(0 ${top}px, ${pw}px ${top}px, ${pw}px 100%, ${left}px 100%, ${left}px 0, 100% 0, 100% 100%, 0 100%)`
+    : `inset(0 0 0 ${left}px)`;
+}
+["workArea", "sideCol", "docBar"].forEach(id => new ResizeObserver(() => { if (sideDoc) layoutSide(); }).observe(document.getElementById(id)));
+// Menus, bubbles and dialogs are all children of <body>.
+function popupOpen() {
+  return [...document.body.children].some(el => el.matches(".md-menu, .cite-pop, .hl-bubble, .tag-bubble, .comment-bubble, .modal-backdrop") && el.offsetWidth > 0);
+}
+if (HOST) {
+  const seen = new MutationObserver(() => { if (window.sidePaneReady) HOST.layoutSide(); });
+  seen.observe(document.body, { childList: true });
+  document.querySelectorAll("body > .hl-bubble, body > .tag-bubble, body > .comment-bubble, body > .modal-backdrop").forEach(el =>
+    seen.observe(el, { attributes: true, attributeFilter: ["class", "style"] }));
+}
+
+// Shows a tab on the right. The one on screen can be asked for too: another
+// open tab, or the Library, then takes its place on the left.
+async function openBeside(key) {
+  if (key === sideDoc) return;
+  if (key === activeDocKey()) {
+    const next = openDocs.find(h => h !== key && h !== sideDoc);
+    if (next) await selectDoc(next); else await showHomeTab(lastHomeTab);
+  }
+  if (sideDoc) { const w = sideWindow(); if (w) await w.selectDoc(key); return; }
+  rememberOpenDoc(key);
+  sideDoc = key;
+  sideInUse = true;
+  lsSet("chartae-side-doc", key);
+  setSideLayout(true);
+  const f = document.createElement("iframe");
+  f.title = "Second tab";
+  f.src = "/?side=" + encodeURIComponent(key);
+  document.getElementById("sideCol").replaceChildren(f);
+  renderOpenDocTabs();
+  layoutSide();
+}
+async function closeSide() {
+  if (!sideDoc) return;
+  const w = sideWindow();
+  sideDoc = null;
+  sideInUse = false;
+  lsSet("chartae-side-doc", "");
+  if (w) { try { await w.saveOpenEdits(); } catch (e) { /* closes anyway */ } }
+  if (sideDoc) return; // opened again meanwhile
+  document.getElementById("sideCol").replaceChildren();
+  layoutSide();
+  setSideLayout(false);
+  renderOpenDocTabs();
+}
+async function saveOpenEdits() {
+  savePdfPosition();
+  if (readingNotesDirty) await saveReadingNotesNow();
+  if (abstractDirty) await saveAbstractNow();
+  if (metadataDirty) await saveMetadataNow();
+}
+// Called by the side pane when it opens a document.
+async function sidePaneOpened(key) {
+  if (!sideDoc) return; // being closed
+  sideDoc = key;
+  lsSet("chartae-side-doc", key);
+  const known = key.startsWith("w:") ? writingById(key.slice(2)) : libraryItemsCache.some(i => i.hash === key);
+  if (!known) await refreshLibrary();
+  rememberOpenDoc(key);
+  renderOpenDocTabs();
+}
+// Half the window has zoom levels of its own; both tabs keep their place.
+function setSideLayout(on) {
+  if (on === document.body.classList.contains("side-open")) return;
+  const pdfShown = document.getElementById("docContent").style.display !== "none" && document.getElementById("pdfTabPanel").style.display === "block";
+  const pos = pdfShown ? pdfScrollPosition() : null, frac = readingScrollFraction();
+  document.body.classList.toggle("side-open", on);
+  const resized = applyPaneZoom();
+  updateZoomLabel();
+  autosizeReadingTextarea();
+  restoreReadingScroll(frac);
+  pageTipSuppressUntil = Date.now() + 400;
+  if (pos) restorePdfScrollPosition(pos);
+  if (resized && pdfShown) redrawPdfPages(pos);
+}
+
+document.getElementById("sideToggleBtn").addEventListener("click", e => {
+  if (sideDoc) { closeSide(); return; }
+  const others = openDocs.filter(h => h !== activeDocKey());
+  if (others.length === 1) { openBeside(others[0]); return; }
+  const { labels } = docTabLabels(openDocs), r = e.currentTarget.getBoundingClientRect();
+  showClickMenu(r.left, r.bottom + 4, others.map(h => ({ label: labels[h], run: () => openBeside(h) })));
+});
+document.getElementById("sideCloseBtn").addEventListener("click", () => { if (HOST) HOST.closeSide(); });
+(function wireTabDrop() {
+  const zone = document.getElementById("sideDrop");
+  const isTab = e => e.dataTransfer && e.dataTransfer.types.includes("application/x-chartae-tab");
+  zone.addEventListener("dragover", e => { if (isTab(e)) { e.preventDefault(); e.stopPropagation(); zone.classList.add("over"); } });
+  zone.addEventListener("dragleave", () => zone.classList.remove("over"));
+  zone.addEventListener("drop", e => {
+    if (!isTab(e)) return;
+    e.preventDefault(); e.stopPropagation();
+    zone.classList.remove("over");
+    document.body.classList.remove("tab-dragging");
+    openBeside(e.dataTransfer.getData("application/x-chartae-tab"));
+  });
+})();
+// The pane clicked or typed in is the one in use; a click in one also closes
+// the menus open in the other, which can't see it.
+["pointerdown", "keydown"].forEach(ev => document.getElementById("mainCol").addEventListener(ev, () => (HOST || window).setSideInUse(!!HOST), true));
+document.addEventListener("pointerdown", () => {
+  const other = otherPane();
+  if (other) other.document.querySelectorAll(".click-menu").forEach(m => m._close());
+}, true);
+
+// What one page changes on the server, the other one reloads.
+(function watchOwnChanges() {
+  const plainFetch = window.fetch.bind(window);
+  const kindOf = (path, opts) => {
+    if (/^\/api\/notes\/(comment|delete|recolor|recolor-all|tags|highlight)$/.test(path)) return "notes";
+    if (/^\/api\/tags\//.test(path)) return "tags";
+    if (/^\/api\/(library|folders)\b/.test(path) || /^\/api\/(metadata|references\/import)$/.test(path)) return "library";
+    if (/^\/api\/writing\b/.test(path) && !/^\{"text"/.test(opts.body || "")) return "library"; // not each save of its text
+    return null;
+  };
+  window.fetch = async (url, opts) => {
+    const res = await plainFetch(url, opts);
+    const method = (opts && opts.method) || "GET";
+    const kind = method !== "GET" && res.ok ? kindOf(String(url).split("?")[0], opts) : null;
+    if (kind) {
+      if (kind !== "library") globalNotesStale = true;
+      const other = otherPane();
+      if (other) other.changedInOtherPane(kind);
+    }
+    return res;
+  };
+})();
+let globalNotesStale = false;
+const otherPaneChanges = new Set();
+let otherPaneTimer = 0;
+function changedInOtherPane(kind) {
+  otherPaneChanges.add(kind);
+  clearTimeout(otherPaneTimer);
+  otherPaneTimer = setTimeout(async () => {
+    const kinds = new Set(otherPaneChanges);
+    otherPaneChanges.clear();
+    if (kinds.has("tags")) await loadTagColors();
+    if (kinds.has("tags") || kinds.has("library")) await refreshLibrary();
+    if (kinds.has("tags") && currentHash) loadAndRenderNotes();
+    if (kinds.has("tags") || kinds.has("notes")) {
+      globalNotesStale = true;
+      if (currentWritingId) loadLibraryAnnotationsPanel();
+      else if (!currentHash && document.getElementById("homeNotesPanel").style.display !== "none") loadGlobalNotes();
+    }
+  }, 300);
 }
 
 // Library / All annotations / Graph: leaves whatever document is showing.
 async function showHomeTab(tab) {
   if (currentHash || currentWritingId) {
-    await fetch("/api/deselect", { method: "POST" });
+    await deselectOnServer();
     lastHomeTab = tab;
     await openCurrentDoc();
   }
@@ -3240,7 +3609,7 @@ document.addEventListener("drop", async (e) => {
 
 // ---- doc info ----
 async function loadDocInfo() {
-  const data = await (await fetch("/api/doc")).json();
+  const data = HOST && !sidePaneHash ? {} : await (await fetch("/api/doc" + (HOST ? "?hash=" + sidePaneHash : ""))).json();
   if (data.ready) {
     currentHash = data.hash;
     document.getElementById("docName").textContent = data.filename;
@@ -3350,7 +3719,7 @@ function renderCandidates(candidates) {
 }
 
 async function loadCandidates() {
-  const data = await (await fetch("/api/metadata/candidates")).json();
+  const data = await (await fetch("/api/metadata/candidates?hash=" + (currentHash || ""))).json();
   renderCandidates(data.candidates);
 }
 
@@ -3359,6 +3728,7 @@ document.getElementById("candidatesRefreshBtn").addEventListener("click", async 
   btn.textContent = "Searching...";
   btn.disabled = true;
   const payload = {
+    hash: currentHash,
     title: document.getElementById("metaTitle").value.trim(),
     authors: document.getElementById("metaAuthors").value,
     doi: document.getElementById("metaDoi").value.trim(),
@@ -3685,7 +4055,7 @@ async function loadMetadata() {
   clearTimeout(metadataSaveTimer);
   metadataDirty = false;
   setMetaSaveStatus("");
-  const meta = await (await fetch("/api/metadata")).json();
+  const meta = await (await fetch("/api/metadata?hash=" + (currentHash || ""))).json();
   document.getElementById("metaNotFound").style.display = meta.found ? "none" : "block";
   fillMetaFields(meta);
   renderCitations(meta);
@@ -3769,7 +4139,7 @@ async function loadAbstract() {
   let abstract = null;
   abstractOverridden = false;
   try {
-    const data = await (await fetch("/api/abstract")).json();
+    const data = await (await fetch("/api/abstract?hash=" + (currentHash || ""))).json();
     abstract = data.abstract || null;
     abstractOverridden = !!data.overridden;
   } catch (e) { /* fall through to the blank editable state below */ }
@@ -4887,7 +5257,8 @@ const libAllAnnotationsPanel = createAnnotationsPanel({
   getNotes: () => libSortedNotesCache, groupLabel: libNoteGroupLabel, onItemClick: note => jumpToHighlightInPdf(note),
 });
 async function loadLibraryAnnotationsPanel() {
-  if (!globalNotesCache.length) {
+  if (!globalNotesCache.length || globalNotesStale) {
+    globalNotesStale = false;
     document.getElementById("libAllList").innerHTML = '<div class="pdf-annot-empty">Reading annotations…</div>';
     try { globalNotesCache = (await (await fetch("/api/library/notes")).json()).notes || []; } catch (e) { /* stays empty */ }
   }
@@ -4898,8 +5269,10 @@ async function loadLibraryAnnotationsPanel() {
 
 // The color/tag filters at the bottom of both annotation panels can be hidden; remembered.
 function setSideFilters(on) {
-  document.body.classList.toggle("side-filters-off", !on);
-  document.getElementById("libFiltersBtn").setAttribute("aria-pressed", on);
+  [document, otherPane() && otherPane().document].filter(Boolean).forEach(d => {
+    d.body.classList.toggle("side-filters-off", !on);
+    d.getElementById("libFiltersBtn").setAttribute("aria-pressed", on);
+  });
   lsSet("chartae-side-filters", on ? "1" : "0");
 }
 setSideFilters(lsGet("chartae-side-filters") !== "0");
@@ -4908,13 +5281,19 @@ document.getElementById("libFiltersBtn").addEventListener("click", () => setSide
 // Reading view's left panel: File annotations / Index tabs; the choice is remembered.
 function setLibPanelTab(tab) {
   document.body.classList.toggle("lib-index", tab === "index");
+  if (otherPane()) otherPane().document.body.classList.toggle("lib-index", tab === "index");
   lsSet("chartae-lib-panel-tab", tab);
 }
 setLibPanelTab(lsGet("chartae-lib-panel-tab") === "index" ? "index" : "annots");
 document.getElementById("libTabAnnots").addEventListener("click", () => setLibPanelTab("annots"));
 document.getElementById("libTabIndex").addEventListener("click", () => setLibPanelTab("index"));
 
-// The open PDF's own table of contents; the Index tab only shows if it has one.
+document.getElementById("libTabAll").addEventListener("click", () => setLibPanelTab("annots"));
+
+// The Index tab: the open PDF's own table of contents or, on the Reading
+// notes tab and in a writing, the headings of the text. In split view it
+// follows the pane last used. It only shows when there is something to list.
+let pdfToc = [];
 async function loadFileIndex() {
   const hash = currentHash;
   let toc = [];
@@ -4924,18 +5303,70 @@ async function loadFileIndex() {
     } catch (e) { /* treated as having no index */ }
   }
   if (hash !== currentHash) return; // another document was opened meanwhile
+  pdfToc = toc;
+  renderSideIndex();
+}
+
+// The text's headings, in order: the ones mdBlocks() renders at the top
+// level, so the n-th here is the n-th in the preview.
+function notesHeadings(text) {
+  const out = [];
+  let pos = 0, inCode = false;
+  text.split("\n").forEach(line => {
+    let m;
+    if (/^```/.test(line)) inCode = !inCode;
+    else if (!inCode && (m = /^(#{1,6})\s+(.*?)\s*#*\s*$/.exec(line))) {
+      const el = document.createElement("div");
+      el.innerHTML = mdInline(m[2]); // without its **, `, [links](...)
+      out.push({ level: m[1].length, title: el.textContent.trim(), pos, n: out.length });
+    }
+    pos += line.length + 1;
+  });
+  return out;
+}
+
+function goToNotesHeading(h) {
+  const ta = document.getElementById("readingNotesTextarea"), pv = document.getElementById("readingNotesPreview");
+  let top;
+  if (ta.style.display !== "none") {
+    const end = ta.value.indexOf("\n", h.pos);
+    const caret = end < 0 ? ta.value.length : end + 1; // under the heading, where a copied quote can go
+    ta.focus({ preventScroll: true });
+    ta.setSelectionRange(caret, caret);
+    readingCaretPlaced = true;
+    top = ta.getBoundingClientRect().top + mdCaretTop(ta, h.pos) * mdTextareaScale(ta);
+  } else {
+    const el = [...pv.querySelectorAll("h1, h2, h3, h4, h5, h6")].filter(x => !x.closest("blockquote, li"))[h.n];
+    if (!el) return;
+    top = el.getBoundingClientRect().top;
+  }
+  docScroller("reading").scrollTop += top - mdVisibleTop() - 12;
+}
+
+function renderSideIndex() {
+  const notes = activeDocTab() === "reading";
+  const key = activeDocKey();
+  document.getElementById("libDocName").innerHTML = !key ? "" : escapeHtml(docTabLabels([key]).labels[key]) +
+    (key.startsWith("w:") ? "" : `<span> · ${notes ? "Reading notes" : "PDF"}</span>`);
+  const entries = notes ? notesHeadings(document.getElementById("readingNotesTextarea").value).filter(h => h.title) : pdfToc;
+  const base = notes ? Math.min(...entries.map(e => e.level)) : 1; // notes may start at ##
   const list = document.getElementById("libIndexList");
   list.innerHTML = "";
-  toc.forEach(entry => {
+  entries.forEach(entry => {
     const row = document.createElement("div");
     row.className = "lib-index-item";
-    row.style.paddingLeft = `${6 + (entry.level - 1) * 14}px`;
+    row.style.paddingLeft = `${6 + (entry.level - base) * 14}px`;
     row.title = entry.title;
-    row.innerHTML = `<span class="lib-index-title">${escapeHtml(entry.title)}</span><span class="lib-index-page">${entry.page}</span>`;
-    row.addEventListener("click", () => jumpToHighlightInPdf({ page: entry.page }));
+    row.innerHTML = `<span class="lib-index-title">${escapeHtml(entry.title)}</span>` + (notes ? "" : `<span class="lib-index-page">${entry.page}</span>`);
+    row.addEventListener("click", () => notes ? goToNotesHeading(entry) : jumpToHighlightInPdf({ page: entry.page }));
     list.appendChild(row);
   });
-  document.body.classList.toggle("has-toc", toc.length > 0);
+  document.body.classList.toggle("has-toc", entries.length > 0);
+}
+let sideIndexTimer = 0;
+function scheduleSideIndex() { // while typing
+  clearTimeout(sideIndexTimer);
+  sideIndexTimer = setTimeout(() => { if (activeDocTab() === "reading") renderSideIndex(); }, 200);
 }
 
 
@@ -4954,9 +5385,18 @@ const PDF_BASE_SCALE = 1.5;
 const ZOOM_MIN = 0.5;
 const ZOOM_MAX = 2.5;
 const ZOOM_STEP = 0.1;
-const tabZoom = { notes: 1.0, pdf: 1.0, reading: 1.0 };
+// Split view's narrower panes have levels of their own.
+// So does half the window, with two tabs side by side.
+const tabZoom = HOST ? HOST.chartaeShared.tabZoom : {
+  notes: 1.0, pdf: 1.0, reading: 1.0, pdfSplit: 0.7, readingSplit: 1.0,
+  notesSide: 1.0, pdfSide: 0.7, readingSide: 1.0, pdfSplitSide: 0.45, readingSplitSide: 1.0,
+};
+if (!HOST) window.chartaeShared.tabZoom = tabZoom;
+function zoomKey(tab) {
+  return tab + (isSplitView() && tab !== "notes" ? "Split" : "") + (HOST || document.body.classList.contains("side-open") ? "Side" : "");
+}
 try { Object.assign(tabZoom, JSON.parse(lsGet("chartae-zoom") || "{}")); } catch (e) { /* defaults */ }
-let pdfRenderScale = PDF_BASE_SCALE * tabZoom.pdf;
+let pdfRenderScale = PDF_BASE_SCALE * tabZoom[zoomKey("pdf")];
 let pdfLoadedForHash = null;
 let docLinksCache = [];
 let pendingSelectionParts = null; // [{page, pageDiv, rects}] - one per page the selection covers
@@ -5115,6 +5555,7 @@ function setReadingSaveStatus(text) {
 
 function scheduleReadingNotesSave() {
   readingNotesDirty = true;
+  scheduleSideIndex();
   setReadingSaveStatus("Unsaved changes…");
   clearTimeout(readingNotesSaveTimer);
   readingNotesSaveTimer = setTimeout(() => saveReadingNotesNow(), 800);
@@ -5172,9 +5613,10 @@ async function loadReadingNotes() {
   setReadingSaveStatus("");
   ta.value = "";
   try {
-    const data = await (await fetch(currentWritingId ? `/api/writing/${currentWritingId}` : "/api/reading-notes")).json();
+    const data = await (await fetch(currentWritingId ? `/api/writing/${currentWritingId}` : "/api/reading-notes?hash=" + (currentHash || ""))).json();
     ta.value = data.text || "";
   } catch (e) { /* leave blank */ }
+  renderSideIndex();
   // notes already written open for reading; an empty page opens for writing
   if (ta.value.trim()) setReadingModePreview(); else setReadingModeWrite();
 }
@@ -5186,7 +5628,7 @@ function autosizeReadingTextarea() {
   const ta = document.getElementById("readingNotesTextarea");
   spellLayoutChanged();
   if (ta.style.display === "none") return;
-  const mainEl = document.getElementById("main"), top = mainEl.scrollTop;
+  const mainEl = docScroller("reading"), top = mainEl.scrollTop;
   ta.style.height = "auto";
   ta.style.height = ta.scrollHeight + "px";
   // growing can add the tab's scrollbar, which narrows the text and wraps
@@ -5201,21 +5643,32 @@ function autosizeReadingTextarea() {
   mainEl.scrollTop = top;
 }
 window.addEventListener("resize", autosizeReadingTextarea);
+// a side panel or the split view's divider changing the notes' width rewraps them too
+(function watchReadingWidth() {
+  const panel = document.getElementById("readingTabPanel");
+  let width = 0;
+  new ResizeObserver(() => {
+    if (panel.offsetWidth === width) return;
+    width = panel.offsetWidth;
+    if (width) autosizeReadingTextarea();
+  }).observe(panel);
+})();
 
 // How far through the notes the top of the view is (0-1), from whichever of
-// the textarea / preview is showing; null when the Reading notes tab isn't.
+// the textarea / preview is showing (negative: above the text, by its bar);
+// null when at the very top, or when the Reading notes tab isn't showing.
 function readingScrollFraction() {
-  if (document.getElementById("readingTabPanel").style.display === "none") return null;
+  if (document.getElementById("readingTabPanel").style.display === "none" || !docScroller("reading").scrollTop) return null;
   const ta = document.getElementById("readingNotesTextarea"), pv = document.getElementById("readingNotesPreview");
   const el = ta.style.display !== "none" ? ta : pv;
-  const r = el.getBoundingClientRect(), top = document.getElementById("main").getBoundingClientRect().top;
-  return r.height > 0 ? Math.min(1, Math.max(0, (top - r.top) / r.height)) : null;
+  const r = el.getBoundingClientRect(), top = docScroller("reading").getBoundingClientRect().top;
+  return r.height > 0 ? Math.min(1, (top - r.top) / r.height) : null;
 }
 function restoreReadingScroll(frac) {
   if (frac == null) return;
   const ta = document.getElementById("readingNotesTextarea"), pv = document.getElementById("readingNotesPreview");
   const el = ta.style.display !== "none" ? ta : pv;
-  const main = document.getElementById("main");
+  const main = docScroller("reading");
   const r = el.getBoundingClientRect();
   main.scrollTop += (r.top + frac * r.height) - main.getBoundingClientRect().top;
 }
@@ -5341,7 +5794,7 @@ function mdCaretTop(ta, pos) {
 }
 function mdTextareaScale(ta) { return ta.offsetHeight ? ta.getBoundingClientRect().height / ta.offsetHeight : 1; }
 function mdVisibleTop() {
-  const main = document.getElementById("main").getBoundingClientRect().top;
+  const main = docScroller("reading").getBoundingClientRect().top;
   const bar = document.querySelector("#readingTabPanel .reading-editor-toolbar").getBoundingClientRect();
   return Math.max(main, bar.height ? bar.bottom : main);
 }
@@ -5367,14 +5820,14 @@ function mdFirstVisibleLinePos(ta) {
 
 // Scroll the tab so the caret is in view (below the sticky toolbar).
 function mdRevealCaret(ta) {
-  const main = document.getElementById("main"), mr = main.getBoundingClientRect();
+  const main = docScroller("reading"), mr = main.getBoundingClientRect();
   const y = ta.getBoundingClientRect().top + mdCaretTop(ta, ta.selectionEnd) * mdTextareaScale(ta);
   const top = mdVisibleTop() + 8, bottom = mr.bottom - 40;
   if (y < top || y > bottom) main.scrollTop += y - (top + (mr.bottom - top) / 3);
 }
 
 function mdReplace(ta, start, end, text, selStart, selEnd) {
-  const main = document.getElementById("main"), keep = main.scrollTop;
+  const main = docScroller("reading"), keep = main.scrollTop;
   ta.focus({ preventScroll: true });
   ta.setSelectionRange(start, end);
   if (!document.execCommand("insertText", false, text)) {
@@ -5690,7 +6143,8 @@ function insertCitation(ta, item, narrative) {
   }, true);
   ta.addEventListener("blur", closeCitePop);
   ta.addEventListener("mousedown", closeCitePop);
-  document.getElementById("main").addEventListener("scroll", closeCitePop, { passive: true });
+  document.getElementById("main").addEventListener("scroll", e => { if (e.target === docScroller("reading")) closeCitePop(); },
+    { passive: true, capture: true }); // capture: in split view the notes pane scrolls, not #main
 })();
 
 // ---- Reference list: every library PDF cited in the text, in APA, under a
@@ -5767,7 +6221,7 @@ function syncReferenceList(ta) {
   const { section } = buildRefsSection(v, at, end);
   if (v.slice(at, end) === section) return;
   const shift = section.length - (end - at); // a caret below the list moves with it
-  const main = document.getElementById("main"), keep = main.scrollTop;
+  const main = docScroller("reading"), keep = main.scrollTop;
   citeInserting = true;
   try {
     let done = false;
@@ -5909,8 +6363,8 @@ document.getElementById("readingPreviewBtn").title = `Preview (${MD_MOD}+Enter)`
 document.getElementById("readingPreviewBtn").addEventListener("click", setReadingModePreview);
 document.getElementById("readingNotesTextarea").addEventListener("input", () => { autosizeReadingTextarea(); scheduleReadingNotesSave(); });
 
-// On the Reading notes tab the quote goes in at the cursor; from another tab
-// it is added at the end of the notes.
+// On the Reading notes tab the quote goes in at the cursor (in split view too,
+// once there is one); from another tab it is added at the end of the notes.
 // "Kennedy, 2005" / "Smith & Jones, 2010" / "Smith et al., 2010" for a library PDF.
 function noteCitationPrefix(hash) {
   const item = libraryItemsAll.find(i => i.hash === hash);
@@ -5923,7 +6377,7 @@ function noteCitationPrefix(hash) {
 }
 function pasteNoteIntoReadingNotes(note) {
   const ta = document.getElementById("readingNotesTextarea");
-  const onReading = activeDocTab() === "reading";
+  const onReading = activeDocTab() === "reading" || (isSplitView() && ta.style.display !== "none" && readingCaretPlaced);
   const pages = notePagesLabel(note).replace(".", ". ");
   const cite = currentWritingId && note.hash ? noteCitationPrefix(note.hash) : "";
   const insertion = `> ${note.text} (${cite ? cite + ", " : ""}${pages})\n\n`;
@@ -5947,6 +6401,7 @@ function pasteNoteIntoReadingNotes(note) {
       ta.value += sep + insertion;
     }
     if (document.getElementById("readingNotesPreview").style.display !== "none") setReadingModePreview();
+    else if (isSplitView()) autosizeReadingTextarea();
     flashStatus("Copied to reading notes");
   }
   scheduleReadingNotesSave();
@@ -5979,61 +6434,166 @@ window.addEventListener("beforeunload", () => {
   }
 });
 
-let pdfTabScrollTop = 0;
+// Where each tab was left. The PDF and the notes as a place in the text, not
+// pixels: split view shows them at another width and zoom. null = the top.
+let pdfTabPos = null;
+let readingTabFrac = null;
 let notesTabScrollTop = 0;
-let readingTabScrollTop = 0;
 
+// In split view: the pane last used.
 function activeDocTab() {
   if (document.getElementById("pdfTabBtn").classList.contains("active")) return "pdf";
   if (document.getElementById("readingTabBtn").classList.contains("active")) return "reading";
   return "notes";
 }
 
-async function switchDocTab(tab) {
-  const mainEl = document.getElementById("main");
-  const was = activeDocTab();
-  if (was === "pdf") { pdfTabScrollTop = mainEl.scrollTop; savePdfPosition(); }
-  else if (was === "reading") readingTabScrollTop = mainEl.scrollTop;
-  else if (was === "notes") notesTabScrollTop = mainEl.scrollTop;
-  if (was === "reading" && tab !== "reading") await saveReadingNotesNow();
-  if (currentHash) { docSubTabs[currentHash] = tab; saveOpenDocs(); }
+// ---- split view: the PDF and the reading notes side by side, a choice kept
+// per document. One of the two panes is the active one, the one last clicked
+// or typed in: its tab is underlined and the side panel's Index is its. ----
+function isSplitView() { return document.body.classList.contains("split-view"); }
 
-  const isPdf = tab === "pdf";
-  const isReading = tab === "reading";
+// What scrolls a tab's content: its own pane in split view, else #main.
+function docScroller(tab) {
+  return document.getElementById(!isSplitView() || tab === "notes" ? "main" : tab === "pdf" ? "pdfTabPanel" : "readingTabPanel");
+}
+
+// Turns the split layout on or off, with the zoom levels that go with it.
+// Returns whether the PDF's pages changed size and need redrawing.
+function setSplitLayout(on) {
+  if (on === isSplitView()) return false;
+  document.body.classList.toggle("split-view", on);
+  const btn = document.getElementById("splitViewBtn");
+  btn.setAttribute("aria-pressed", on);
+  btn.title = on ? "Back to one at a time" : "Show the PDF and the reading notes side by side";
+  document.getElementById("main").scrollTop = 0;
+  return applyPaneZoom();
+}
+// The zoom levels of the layout now showing; returns as setSplitLayout does.
+function applyPaneZoom() {
+  applyContentZoom();
+  const scale = PDF_BASE_SCALE * tabZoom[zoomKey("pdf")], resized = scale !== pdfRenderScale;
+  pdfRenderScale = scale;
+  if (!pdfDoc) return false;
+  if (resized) resizePdfPagesNow();
+  // another element scrolls the pages now
+  if (pdfPageObserver) watchPdfPagesNearView(document.getElementById("pdfViewerScroll"));
+  return resized;
+}
+
+function setActiveDocTab(tab) {
+  if (currentHash) { docSubTabs[currentHash] = tab; saveOpenDocs(); }
+  document.getElementById("pdfTabBtn").classList.toggle("active", tab === "pdf");
+  document.getElementById("notesTabBtn").classList.toggle("active", tab === "notes");
+  document.getElementById("readingTabBtn").classList.toggle("active", tab === "reading");
+  renderSideIndex();
+  (HOST || window).layoutSide();
+}
+
+function pdfIsOpen() { return !!currentHash && (pdfLoadedForHash === currentHash || pdfLoadingForHash === currentHash); }
+
+async function switchDocTab(tab) {
+  const was = activeDocTab(), wasSplit = isSplitView();
+  const split = !!currentHash && tab !== "notes" && !!docSplit[currentHash];
+  if (split && wasSplit && pdfIsOpen()) { // both are already showing
+    if (tab !== was) setActiveDocTab(tab);
+    return;
+  }
+  if (was === "pdf" || wasSplit) {
+    savePdfPosition();
+    if (currentHash && pdfLoadedForHash === currentHash) pdfTabPos = docScroller("pdf").scrollTop ? pdfScrollPosition() : null;
+  }
+  if (was === "reading" || wasSplit) readingTabFrac = readingScrollFraction();
+  if (was === "notes") notesTabScrollTop = document.getElementById("main").scrollTop;
+  if ((was === "reading" || wasSplit) && tab !== "reading") await saveReadingNotesNow();
+
   const isNotes = tab === "notes";
+  const showPdf = tab === "pdf" || split, showReading = tab === "reading" || split;
   // The side panel (File annotations / Index) is for the PDF and Reading notes tabs only.
   document.body.classList.toggle("doc-overview", isNotes);
-  document.body.classList.toggle("doc-reading", isReading);
-
-  document.getElementById("docContent").classList.toggle("pdf-mode", isPdf || isReading);
-  document.getElementById("pdfTabBtn").classList.toggle("active", isPdf);
-  document.getElementById("notesTabBtn").classList.toggle("active", isNotes);
-  document.getElementById("readingTabBtn").classList.toggle("active", isReading);
-  document.getElementById("pdfTabPanel").style.display = isPdf ? "block" : "none";
+  document.getElementById("docContent").classList.toggle("pdf-mode", !isNotes);
+  document.getElementById("pdfTabPanel").style.display = showPdf ? "block" : "none";
   document.getElementById("notesTabPanel").style.display = isNotes ? "block" : "none";
-  document.getElementById("readingTabPanel").style.display = isReading ? "block" : "none";
-  if (isReading) { autosizeReadingTextarea(); refreshReadingPreview(); } // its height can only be measured once shown
+  document.getElementById("readingTabPanel").style.display = showReading ? "block" : "none";
+  setActiveDocTab(tab);
+  const pdfResized = setSplitLayout(split);
   // Reading notes has its zoom in its own bar
-  document.getElementById("zoomControls").style.display = isReading ? "none" : "flex";
+  document.getElementById("zoomControls").style.display = showPdf || isNotes ? "flex" : "none";
   updateZoomLabel();
-  if (isPdf && pdfLoadedForHash !== currentHash) {
+  if (showReading) {
+    autosizeReadingTextarea(); // its height can only be measured once shown
+    refreshReadingPreview();
+    docScroller("reading").scrollTop = 0;
+    restoreReadingScroll(readingTabFrac);
+  }
+  if (isNotes) document.getElementById("main").scrollTop = notesTabScrollTop;
+  pageTipSuppressUntil = Date.now() + 400; // restoring the scroll position isn't a user scroll
+  if (showPdf && pdfLoadedForHash !== currentHash) {
     // scrolls back to where this PDF was left, itself; one already loading
     // carries on rather than starting over
-    if (pdfLoadingForHash !== currentHash) await loadPdfViewer();
-  } else {
-    document.getElementById("main").scrollTop = isPdf ? pdfTabScrollTop : (isReading ? readingTabScrollTop : notesTabScrollTop);
+    if (pdfLoadingForHash !== currentHash) {
+      const load = loadPdfViewer();
+      if (tab === "pdf") await load; // the notes needn't wait for it
+    }
+  } else if (showPdf) {
+    docScroller("pdf").scrollTop = 0;
+    if (pdfTabPos) restorePdfScrollPosition(pdfTabPos);
+    if (pdfResized) redrawPdfPages(pdfTabPos);
   }
-  pageTipSuppressUntil = Date.now() + 400; // restoring the scroll position isn't a user scroll
   updatePageNav(false);
 }
+
+document.getElementById("splitViewBtn").addEventListener("click", () => {
+  if (!currentHash) return;
+  if (isSplitView()) delete docSplit[currentHash]; // the active pane stays
+  else docSplit[currentHash] = 1;
+  saveOpenDocs();
+  const tab = activeDocTab();
+  switchDocTab(tab === "notes" ? "pdf" : tab);
+});
+// Clicking or typing in a pane makes it the active one. Not focus, which the
+// page also moves itself (copying a quote into the notes, for one).
+[["pdfTabPanel", "pdf"], ["readingTabPanel", "reading"]].forEach(([id, tab]) => {
+  ["pointerdown", "keydown"].forEach(ev => document.getElementById(id).addEventListener(ev, () => {
+    if (isSplitView() && activeDocTab() !== tab) setActiveDocTab(tab);
+  }, true));
+});
+// The dividers: between a document's PDF and notes, and between two tabs.
+// The left side's share of the width is remembered.
+function wireSplitResizer(handleId, boxId, cssVar, key) {
+  const handle = document.getElementById(handleId);
+  const set = v => document.documentElement.style.setProperty(cssVar, v);
+  let share = parseFloat(lsGet(key)) || 0.5;
+  set(share);
+  handle.addEventListener("pointerdown", e => {
+    e.preventDefault();
+    handle.setPointerCapture(e.pointerId);
+    handle.classList.add("dragging");
+    document.body.classList.add("split-resizing");
+  });
+  handle.addEventListener("pointermove", e => {
+    if (!handle.hasPointerCapture(e.pointerId)) return;
+    const r = document.getElementById(boxId).getBoundingClientRect();
+    share = Math.min(0.75, Math.max(0.25, (e.clientX - r.left) / r.width));
+    set(share);
+  });
+  handle.addEventListener("lostpointercapture", () => {
+    handle.classList.remove("dragging");
+    document.body.classList.remove("split-resizing");
+    lsSet(key, share.toFixed(4));
+  });
+}
+wireSplitResizer("splitResizer", "docContent", "--split", "chartae-split");
+if (!HOST) wireSplitResizer("sideResizer", "workArea", "--side", "chartae-side-share");
 
 async function jumpToHighlightInPdf(note) {
   const targetHash = note.hash || currentHash;
   if (!targetHash) return;
   if (targetHash !== currentHash) {
-    await fetch("/api/select", {
-      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ hash: targetHash })
-    });
+    // two tabs side by side: in the other one if it's showing that PDF, and
+    // from a writing always (unless that's one too), so the text being written stays where it is
+    const other = otherPane();
+    if (other && (otherPaneKey() === targetHash || (currentWritingId && !(otherPaneKey() || "").startsWith("w:")))) { await other.jumpToHighlightInPdf(note); return; }
+    await selectOnServer(targetHash);
     await openCurrentDoc();
   }
   if (pdfLoadedForHash !== currentHash) pdfSkipRestoreFor = currentHash; // still loading: land on the highlight, not the last position
@@ -6041,8 +6601,9 @@ async function jumpToHighlightInPdf(note) {
   // laid out, and one already running isn't waited for at all - so wait for
   // just the highlight's page. The load may begin a moment after the call
   // (switchDocTab first saves the tab being left), hence the first wait.
-  let switched = false;
-  switchDocTab("pdf").finally(() => { switched = true; });
+  // In split view the PDF is already there, and the pane in use stays so.
+  let switched = isSplitView() && pdfIsOpen();
+  if (!switched) switchDocTab("pdf").finally(() => { switched = true; });
   await new Promise(resolve => {
     const check = () => (switched || pdfLoadingForHash === currentHash) ? resolve() : setTimeout(check, 50);
     check();
@@ -6079,12 +6640,15 @@ document.getElementById("readingTabBtn").addEventListener("click", () => switchD
   arm();
 })();
 
-// Zooms whichever tab is showing.
-async function setZoomLevel(newPercent) {
-  const tab = activeDocTab();
+// The tab the document bar's zoom buttons are for: the one showing; in split
+// view the PDF, as the notes have theirs in their own bar.
+function barZoomTab() { return isSplitView() ? "pdf" : activeDocTab(); }
+function stepZoom(tab, dir) { return setZoomLevel(tabZoom[zoomKey(tab)] + dir * ZOOM_STEP, tab); }
+async function setZoomLevel(newPercent, tab) {
+  const key = zoomKey(tab);
   const clamped = Math.round(Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, newPercent)) * 100) / 100;
-  if (clamped === tabZoom[tab]) return;
-  tabZoom[tab] = clamped;
+  if (clamped === tabZoom[key]) return;
+  tabZoom[key] = clamped;
   lsSet("chartae-zoom", JSON.stringify(tabZoom));
   updateZoomLabel();
   if (tab !== "pdf") { applyContentZoom(); return; }
@@ -6144,24 +6708,24 @@ async function redrawPdfPages(pos) {
 }
 
 function updateZoomLabel() {
-  document.getElementById("zoomLevel").textContent = Math.round(tabZoom[activeDocTab()] * 100) + "%";
+  document.getElementById("zoomLevel").textContent = Math.round(tabZoom[zoomKey(barZoomTab())] * 100) + "%";
 }
 
 function applyContentZoom() {
-  document.getElementById("notesTabPanel").style.zoom = tabZoom.notes;
+  document.getElementById("notesTabPanel").style.zoom = tabZoom[zoomKey("notes")];
   // the notes and page zoom; the pinned bar above them keeps its size
   const frac = readingScrollFraction();
-  document.getElementById("readingPage").style.zoom = tabZoom.reading;
-  document.getElementById("readingZoomLevel").textContent = Math.round(tabZoom.reading * 100) + "%";
+  document.getElementById("readingPage").style.zoom = tabZoom[zoomKey("reading")];
+  document.getElementById("readingZoomLevel").textContent = Math.round(tabZoom[zoomKey("reading")] * 100) + "%";
   autosizeReadingTextarea();
   restoreReadingScroll(frac);
 }
 applyContentZoom();
 
-document.getElementById("zoomInBtn").addEventListener("click", () => setZoomLevel(tabZoom[activeDocTab()] + ZOOM_STEP));
-document.getElementById("readingZoomIn").addEventListener("click", () => setZoomLevel(tabZoom.reading + ZOOM_STEP));
-document.getElementById("readingZoomOut").addEventListener("click", () => setZoomLevel(tabZoom.reading - ZOOM_STEP));
-document.getElementById("zoomOutBtn").addEventListener("click", () => setZoomLevel(tabZoom[activeDocTab()] - ZOOM_STEP));
+document.getElementById("zoomInBtn").addEventListener("click", () => stepZoom(barZoomTab(), 1));
+document.getElementById("readingZoomIn").addEventListener("click", () => stepZoom("reading", 1));
+document.getElementById("readingZoomOut").addEventListener("click", () => stepZoom("reading", -1));
+document.getElementById("zoomOutBtn").addEventListener("click", () => stepZoom(barZoomTab(), -1));
 
 // ---- PDF page indicator: "current / total" with prev/next, plus a scroll tooltip ----
 let pdfCurrentPage = 1;
@@ -6175,7 +6739,7 @@ function pdfPageEls() { return document.querySelectorAll("#pdfViewerScroll .pdfP
 function computeCurrentPage() {
   const pages = pdfPageEls();
   if (!pages.length) return 1;
-  const mainRect = document.getElementById("main").getBoundingClientRect();
+  const mainRect = docScroller("pdf").getBoundingClientRect();
   const line = mainRect.top + mainRect.height * 0.35;
   let lo = 0, hi = pages.length - 1;
   while (lo < hi) {
@@ -6203,7 +6767,7 @@ function updatePageNav(showTip) {
 }
 
 function showPageTip(total) {
-  const main = document.getElementById("main");
+  const main = docScroller("pdf");
   const tip = document.getElementById("pageTip");
   tip.textContent = `Page ${pdfCurrentPage} of ${total}`;
   // Sit beside the scrollbar, at the height of its thumb.
@@ -6218,6 +6782,7 @@ function showPageTip(total) {
 }
 
 function goToPdfPage(n) {
+  pdfPendingPos = null;
   const pages = pdfPageEls();
   const target = pages[Math.min(pages.length, Math.max(1, n)) - 1];
   if (target) target.scrollIntoView({ block: "start" });
@@ -6228,7 +6793,7 @@ function goToPdfPage(n) {
 function pdfScrollPosition() {
   const pages = pdfPageEls();
   if (!pages.length) return null;
-  const top = document.getElementById("main").getBoundingClientRect().top;
+  const top = docScroller("pdf").getBoundingClientRect().top;
   for (let i = 0; i < pages.length; i++) {
     const r = pages[i].getBoundingClientRect();
     if (r.bottom > top) return { page: i + 1, frac: Math.min(1, Math.max(0, (top - r.top) / r.height)) };
@@ -6238,7 +6803,7 @@ function pdfScrollPosition() {
 function restorePdfScrollPosition(pos) {
   const page = pdfPageEls()[pos.page - 1];
   if (!page) return;
-  const main = document.getElementById("main");
+  const main = docScroller("pdf");
   const r = page.getBoundingClientRect();
   main.scrollTop += r.top - main.getBoundingClientRect().top + pos.frac * r.height;
 }
@@ -6354,22 +6919,24 @@ function setPageTone(changes) {
 (function watchPdfScroll() {
   let queued = false;
   let saveTimer = null;
-  document.getElementById("main").addEventListener("scroll", () => {
+  document.getElementById("main").addEventListener("scroll", e => {
+    if (e.target !== docScroller("pdf")) return;
     clearTimeout(saveTimer);
     saveTimer = setTimeout(savePdfPosition, 400);
     if (queued) return;
     queued = true;
     requestAnimationFrame(() => { queued = false; updatePageNav(true); });
-  }, { passive: true });
+  }, { passive: true, capture: true }); // capture: in split view the PDF pane scrolls, not #main
   window.addEventListener("beforeunload", savePdfPosition);
 })();
 
-// Ctrl+scroll zoom, available in all three tabs since #main is their
-// shared scrolling container.
+// Ctrl+scroll zoom, available in all three tabs since #main holds them all;
+// in split view it zooms the pane under the pointer.
 document.getElementById("main").addEventListener("wheel", (e) => {
   if (!e.ctrlKey) return;
   e.preventDefault();
-  setZoomLevel(tabZoom[activeDocTab()] + (e.deltaY > 0 ? -ZOOM_STEP : ZOOM_STEP));
+  const tab = !isSplitView() ? activeDocTab() : e.target.closest("#readingTabPanel") ? "reading" : "pdf";
+  stepZoom(tab, e.deltaY > 0 ? -1 : 1);
 }, { passive: false });
 
 function ensurePdfJsLoaded() {
@@ -6399,12 +6966,20 @@ let pdfPagesReady = 0;
 // Set when the user jumps somewhere while the PDF is still loading, so the
 // load doesn't then scroll back to where the PDF was last left.
 let pdfSkipRestoreFor = null;
+// Where the PDF being loaded was left, until it's back there or the user
+// moves it. With few pages laid out yet the view can't always scroll as far,
+// so the load does it again once all of them are.
+let pdfPendingPos = null;
+["wheel", "pointerdown", "keydown"].forEach(ev =>
+  document.getElementById("main").addEventListener(ev, () => { pdfPendingPos = null; }, { passive: true, capture: true }));
 
 // Frees everything pdf.js holds for the open PDF, in this tab and its worker.
 function closePdfDoc() {
   if (pdfPageObserver) pdfPageObserver.disconnect();
   pdfPageObserver = null;
   pdfNearPages.clear();
+  // the drawings now, rather than whenever the browser next cleans up
+  document.querySelectorAll("#pdfViewerScroll canvas").forEach(c => { c.width = c.height = 0; });
   if (pdfDoc) pdfDoc.destroy().catch(() => {});
   pdfDoc = null;
 }
@@ -6439,7 +7014,8 @@ async function loadPdfViewer() {
     pageTipSuppressUntil = Date.now() + 400;
     updatePageNav(false);
     const startAt = savedPdfPosition(hashAtStart);
-    document.getElementById("main").scrollTop = 0;
+    pdfPendingPos = startAt;
+    docScroller("pdf").scrollTop = 0;
     for (let n = 1; n <= pdfDoc.numPages; n++) {
       const pageDiv = document.createElement("div");
       pageDiv.className = "pdfPage";
@@ -6454,6 +7030,12 @@ async function loadPdfViewer() {
         restorePdfScrollPosition(startAt); // back to where this PDF was left
       }
     }
+    resizePdfPagesNow(); // any laid out just as the zoom changed
+    if (pdfPendingPos && pdfSkipRestoreFor !== hashAtStart) {
+      pageTipSuppressUntil = Date.now() + 400;
+      restorePdfScrollPosition(pdfPendingPos);
+    }
+    pdfPendingPos = null;
     pdfLoadedForHash = hashAtStart;
     updatePageNav(false);
     watchPdfPagesNearView(container);
@@ -6487,7 +7069,7 @@ function waitForPdfPage(n) {
 function snapPdfPageToPixels(pageDiv) {
   const dpr = window.devicePixelRatio || 1;
   pageDiv.style.translate = "";
-  const left = pageDiv.querySelector("canvas").getBoundingClientRect().left;
+  const left = pageDiv.getBoundingClientRect().left + pageDiv.clientLeft; // the canvas's; asking it would lay out a page that's out of view
   const dx = Math.round(left * dpr) / dpr - left;
   if (Math.abs(dx) > 0.001) pageDiv.style.translate = `${dx}px 0`;
 }
@@ -6558,7 +7140,7 @@ function watchPdfPagesNearView(container) {
   pdfPageObserver = new IntersectionObserver(entries => {
     entries.forEach(e => e.isIntersecting ? pdfNearPages.add(e.target) : pdfNearPages.delete(e.target));
     pumpPdfPages();
-  }, { root: document.getElementById("main"), rootMargin: PDF_NEAR_VIEW_MARGIN });
+  }, { root: docScroller("pdf"), rootMargin: PDF_NEAR_VIEW_MARGIN });
   container.querySelectorAll(".pdfPage").forEach(p => pdfPageObserver.observe(p));
 }
 
@@ -6605,7 +7187,7 @@ async function buildPdfTextLayer(pageDiv, page, scale) {
   pageDiv.style.setProperty("--scale-factor", scale);
   const textLayerDiv = pageDiv.querySelector(".pdfTextLayer");
   textLayerDiv.innerHTML = "";
-  await pdfjsLib.renderTextLayer({ textContent, container: textLayerDiv, viewport: page.getViewport({ scale }), textDivs: [] }).promise;
+  await pdfjsLib.renderTextLayer({ textContentSource: textContent, container: textLayerDiv, viewport: page.getViewport({ scale }), textDivs: [] }).promise;
   const endOfContent = document.createElement("div"); // see "selection that doesn't jump" below
   endOfContent.className = "endOfContent";
   textLayerDiv.appendChild(endOfContent);
@@ -7171,7 +7753,13 @@ async function commitHighlight(color) {
   const write = (k, v) => lsSet(k, v ? "1" : "0");
   const setup = (cls, key, hideId, showId) => {
     document.body.classList.toggle(cls, read(key));
-    const set = hidden => { document.body.classList.toggle(cls, hidden); write(key, hidden); };
+    const set = hidden => {
+      if (document.body.classList.contains("panel-shared")) { HOST.setLibHidden(hidden); return; }
+      document.body.classList.toggle(cls, hidden);
+      write(key, hidden);
+      (HOST || window).layoutSide();
+    };
+    window.setLibHidden = set;
     [].concat(hideId).forEach(id => document.getElementById(id).addEventListener("click", () => set(true)));
     document.getElementById(showId).addEventListener("click", () => set(false));
   };
@@ -7188,6 +7776,7 @@ document.getElementById("uiScaleSelect").addEventListener("change", e => {
   const v = parseFloat(e.target.value);
   lsSet("chartae-ui-scale", v === UI_SCALE_DEFAULT ? "" : String(v));
   document.documentElement.style.setProperty("--ui-scale", v);
+  if (sideWindow()) sideWindow().document.documentElement.style.setProperty("--ui-scale", v);
   window.dispatchEvent(new Event("resize"));  // let the graph canvas etc. re-fit
 });
 function resolvedTheme() {
@@ -7205,6 +7794,7 @@ function applyTheme() {
   THEME_COLORS.forEach(([k]) => root.style.removeProperty("--" + k));
   let c = {}; try { c = JSON.parse(lsGet(colorsKey()) || "{}"); } catch (e) {}
   for (const k in c) root.style.setProperty("--" + k, c[k]);
+  if (sideWindow()) sideWindow().applyTheme();
 }
 matchMedia("(prefers-color-scheme: light)").addEventListener("change", () => { if (themeChoice() === "system") { applyTheme(); renderColorPickers(); } });
 function renderColorPickers() {
@@ -7222,6 +7812,7 @@ function renderColorPickers() {
       c[k] = inp.value;
       lsSet(colorsKey(), JSON.stringify(c));
       document.documentElement.style.setProperty("--" + k, inp.value);
+      if (sideWindow()) sideWindow().applyTheme();
     });
     l.appendChild(inp);
     box.appendChild(l);
@@ -8641,7 +9232,7 @@ async function openWriting(id) {
     if (readingNotesDirty) await saveReadingNotesNow(currentHash);
     if (abstractDirty) await saveAbstractNow(currentHash);
     if (metadataDirty) await saveMetadataNow(currentHash);
-    await fetch("/api/deselect", { method: "POST" });
+    await deselectOnServer();
     cancelPdfLoad();
     closePdfDoc();
     pdfLoadedForHash = null;
@@ -8659,7 +9250,8 @@ async function openWriting(id) {
   updateHeaderNav(true);
   document.getElementById("emptyState").style.display = "none";
   document.getElementById("docContent").style.display = "block";
-  readingTabScrollTop = 0;
+  docScroller("reading").scrollTop = 0;
+  readingTabFrac = null;
   document.getElementById("readingNotesTextarea").placeholder = "Write in Markdown…";
   await switchDocTab("reading");
   await loadReadingNotes();
@@ -9637,6 +10229,7 @@ async function loadGlobalNotes() {
   globalSelectedTags = null;
   const data = await (await fetch("/api/library/notes")).json();
   globalNotesCache = data.notes || [];
+  globalNotesStale = false;
   const colors = [...new Set(globalNotesCache.filter(n => n.color).map(n => n.color))];
   globalSelectedColors = null;
   renderGlobalColorFilter(colors);
@@ -9652,6 +10245,8 @@ async function openCurrentDoc() {
   if (abstractDirty && previousHash) await saveAbstractNow(previousHash);
   if (metadataDirty && previousHash) await saveMetadataNow(previousHash);
   const ready = await loadDocInfo();
+  if (HOST && !ready) { HOST.closeSide(); return; } // gone from the library
+  if (ready && currentHash === sideDoc) await closeSide(); // just added again, say: it opens here
   const emptyState = document.getElementById("emptyState");
   const docContent = document.getElementById("docContent");
   if (ready) rememberOpenDoc(currentHash);
@@ -9667,9 +10262,10 @@ async function openCurrentDoc() {
   }
   emptyState.style.display = "none";
   docContent.style.display = "block";
-  pdfTabScrollTop = 0;
+  ["pdf", "notes", "reading"].forEach(t => { docScroller(t).scrollTop = 0; });
+  pdfTabPos = null;
   notesTabScrollTop = 0;
-  readingTabScrollTop = 0;
+  readingTabFrac = null;
   pdfLoadedForHash = null;
   cancelPdfLoad(); // a previous PDF still loading stops drawing into the viewer
   closePdfDoc();
@@ -10147,9 +10743,7 @@ document.getElementById("askMessages").addEventListener("click", async e => {
   e.preventDefault();
   const hash = askScope.slice("doc:".length);
   if (hash !== currentHash) {
-    await fetch("/api/select", {
-      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ hash })
-    });
+    await selectOnServer(hash);
     await openCurrentDoc();
   }
   await switchDocTab("pdf");
@@ -10393,6 +10987,7 @@ document.getElementById("askNewChatBtn").addEventListener("click", async () => {
 // also shows a notice if chartae has stopped while the page is still open,
 // and reloads the page when it reconnects to an updated chartae.
 (function keepAlive() {
+  if (HOST) return; // the main page has one
   let offlineTimer = null;
   let version = null;
   const es = new EventSource("/api/alive");
@@ -10400,6 +10995,7 @@ document.getElementById("askNewChatBtn").addEventListener("click", async () => {
     if (version === null) { version = e.data; return; }
     if (e.data === version) return;
     await saveReadingNotesNow();
+    if (sideWindow()) await sideWindow().saveOpenEdits();
     location.reload();
   });
   es.onopen = () => {
@@ -10415,6 +11011,7 @@ document.getElementById("askNewChatBtn").addEventListener("click", async () => {
 // A one-line notice when GitHub has a newer version (see /api/update). If
 // the answer can't be fetched, the notice just stays as it was.
 (function watchForUpdate() {
+  if (HOST) return;
   async function check() {
     try {
       const r = await fetch("/api/update");
@@ -10437,8 +11034,9 @@ function withLoading(fn) {
       // never leave the page blocked if something hangs
       clearTimeout(withLoading.guard);
       withLoading.guard = setTimeout(() => { loadingDepth = 0; document.body.classList.remove("busy"); }, 20000);
-      await new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));
+      withLoading.painted = new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));
     }
+    await withLoading.painted; // also for a call made meanwhile, so it can't overtake the first
     try { return await fn.apply(this, args); }
     finally { if (--loadingDepth === 0) document.body.classList.remove("busy"); }
   };
@@ -10448,7 +11046,19 @@ showHomeTab = withLoading(showHomeTab);
 switchDocTab = withLoading(switchDocTab);
 openWriting = withLoading(openWriting);
 
-loadTagColors().then(openCurrentDoc).then(() => { if (lsGet("chartae-ask-open") === "1") setAskPanelOpen(true); });
+if (HOST) {
+  loadTagColors().then(refreshLibrary).then(() => {
+    window.sidePaneReady = true;
+    HOST.layoutSide();
+    return selectDoc(new URLSearchParams(location.search).get("side"));
+  });
+} else {
+  loadTagColors().then(openCurrentDoc).then(() => {
+    if (lsGet("chartae-ask-open") === "1") setAskPanelOpen(true);
+    const side = lsGet("chartae-side-doc"); // two tabs side by side, as it was left
+    if (side && openDocs.includes(side) && side !== activeDocKey()) return openBeside(side);
+  });
+}
 </script>
 </body>
 </html>

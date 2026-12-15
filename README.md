@@ -57,6 +57,9 @@ an hour. To update, run `git pull` and then `./install.sh` again.
 
 **Reading**
 - PDF view with highlights, comments and reading notes
+- Split view: the PDF and your reading notes side by side
+- Two open tabs side by side, such as two articles, or an article and your own document
+- An index of the PDF's sections or of your notes' headings
 - A list of all annotations across the library
 - Export a PDF with its annotations, or a clean copy without them
 
